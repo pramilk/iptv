@@ -1,0 +1,75 @@
+// Stores the saved login encrypted instead of as plain text.
+//
+// AES-GCM with a non-extractable key kept in IndexedDB: the password is no longer readable in
+// localStorage, in a copy of the browser profile, or in a backup. It is a modest protection, not a vault:
+// code running inside this page could still ask the browser to decrypt it.
+const DB = 'iptv-keys';
+const STORE = 'k';
+const KEY_ID = 'cfg-v1';
+const LS_KEY = 'iptv.cfg';
+
+export const canEncrypt = () => !!(globalThis.crypto?.subtle && globalThis.indexedDB);
+
+const openDb = () => new Promise((res, rej) => {
+  const r = indexedDB.open(DB, 1);
+  r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const tx = (db, mode, fn) => new Promise((res, rej) => {
+  const t = db.transaction(STORE, mode);
+  const req = fn(t.objectStore(STORE));
+  t.oncomplete = () => res(req?.result);
+  t.onerror = t.onabort = () => rej(t.error);
+});
+
+async function getKey() {
+  const db = await openDb();
+  try {
+    let key = await tx(db, 'readonly', (s) => s.get(KEY_ID));
+    if (!key) {
+      key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); // not extractable
+      await tx(db, 'readwrite', (s) => s.put(key, KEY_ID));
+    }
+    return key;
+  } finally { db.close(); }
+}
+
+const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+export async function encryptJson(obj) {
+  const key = await getKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return { v: 2, iv: toB64(iv), data: toB64(data) };
+}
+export async function decryptJson(p) {
+  const key = await getKey();
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(p.iv) }, key, fromB64(p.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+export async function saveCfg(cfg) {
+  try {
+    if (canEncrypt()) { localStorage.setItem(LS_KEY, JSON.stringify(await encryptJson(cfg))); return; }
+  } catch { /* fall back below */ }
+  try { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); } catch { /* ignore */ }
+}
+
+// → { host, user, pass } or null. Plain-text logins saved by older versions are upgraded on first read.
+export async function loadCfg() {
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(LS_KEY)); } catch { return null; }
+  if (!raw) return null;
+  if (raw.v === 2 && raw.data) {
+    try { return await decryptJson(raw); } catch { return null; } // key lost or data tampered with: ask to log in again
+  }
+  if (raw.host && raw.user) {
+    if (canEncrypt()) await saveCfg(raw);
+    return raw;
+  }
+  return null;
+}
+
+export const clearCfg = () => { try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ } };

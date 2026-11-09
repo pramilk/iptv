@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+// Hashing is covered in filters.test.js; keep it trivial here (jsdom lacks WebCrypto).
+vi.mock('../filters.js', async (orig) => ({ ...(await orig()), sha: async (s) => 'h:' + s }));
+import App from '../App.jsx';
+
+// Integration: whole app against a fake provider reached through fetch('/p?u=...').
+const provider = (url) => {
+  const target = new URL(new URL(url, 'http://app').searchParams.get('u'));
+  const q = target.searchParams;
+  const action = q.get('action');
+  if (!action) {
+    const ok = q.get('username') === 'demo' && q.get('password') === 'demo';
+    return { user_info: { auth: ok ? 1 : 0, exp_date: '1794615344' } };
+  }
+  const map = {
+    get_vod_categories: [{ category_id: '1', category_name: 'ENGLISH | FHD 2025' }, { category_id: '3', category_name: 'HORROR MOVIES' }],
+    get_vod_streams: [
+      { stream_id: 1, name: 'Space Quest (2025)', category_id: '1', rating_5based: 4.5, added: '1' },
+      { stream_id: 3, name: 'Scary House (2024)', category_id: '3', rating_5based: 3.5, added: '2' },
+    ],
+    get_series_categories: [], get_series: [],
+    get_live_categories: [], get_live_streams: [],
+  };
+  return map[action] ?? { info: {} };
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => provider(url) })));
+});
+
+const login = async (user = 'demo', pass = 'demo') => {
+  await userEvent.type(await screen.findByLabelText('Server URL'), 'http://prov:8080');
+  await userEvent.type(screen.getByLabelText('Username'), user);
+  await userEvent.type(screen.getByLabelText('Password'), pass);
+  await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+};
+
+describe('App — login', () => {
+  it('shows an error for rejected credentials', async () => {
+    render(<App />);
+    await login('demo', 'wrong');
+    expect(await screen.findByText(/Login rejected/)).toBeInTheDocument();
+  });
+
+  it('logs in, shows the nav and the expiry date, and saves the session', async () => {
+    render(<App />);
+    await login();
+    expect(await screen.findByRole('button', { name: 'Live TV' })).toBeInTheDocument();
+    expect(screen.getByText(/^Expires /)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('iptv.cfg'))).toEqual({ host: 'http://prov:8080', user: 'demo', pass: 'demo' });
+  });
+
+  it('auto-logs in from a saved session, and Logout clears it', async () => {
+    localStorage.setItem('iptv.cfg', JSON.stringify({ host: 'http://prov:8080', user: 'demo', pass: 'demo' }));
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Logout' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Logout' }));
+    expect(await screen.findByRole('button', { name: 'Connect' })).toBeInTheDocument();
+    expect(localStorage.getItem('iptv.cfg')).toBeNull();
+  });
+});
+
+describe('App — parental PIN', () => {
+  const signedIn = async () => {
+    localStorage.setItem('iptv.cfg', JSON.stringify({ host: 'http://prov:8080', user: 'demo', pass: 'demo' }));
+    render(<App />);
+    await screen.findByLabelText('Content restriction');
+  };
+
+  it('restricting is free; loosening needs the PIN', async () => {
+    await signedIn();
+    const prompt = vi.spyOn(window, 'prompt'); const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const sel = screen.getByLabelText('Content restriction');
+
+    prompt.mockReturnValueOnce('1234'); // set a PIN
+    await userEvent.click(screen.getByText('🔓 PIN'));
+    expect(await screen.findByText('🔒 PIN')).toBeInTheDocument();
+
+    await userEvent.selectOptions(sel, 'no18'); // stricter: no prompt
+    expect(sel).toHaveValue('no18');
+
+    prompt.mockReturnValueOnce('0000'); // wrong PIN
+    await userEvent.selectOptions(sel, 'all');
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Wrong PIN'));
+    expect(sel).toHaveValue('no18');
+
+    prompt.mockReturnValueOnce('1234'); // right PIN
+    await userEvent.selectOptions(sel, 'all');
+    await waitFor(() => expect(sel).toHaveValue('all'));
+  });
+
+  it('rejects a PIN that is not 4 digits', async () => {
+    await signedIn();
+    vi.spyOn(window, 'prompt').mockReturnValueOnce('12');
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    await userEvent.click(screen.getByText('🔓 PIN'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('PIN must be exactly 4 digits'));
+    expect(localStorage.getItem('iptv.pin')).toBeNull();
+  });
+});
+
+describe('App — filters persist', () => {
+  it('remembers the chosen language across reloads', async () => {
+    localStorage.setItem('iptv.cfg', JSON.stringify({ host: 'http://prov:8080', user: 'demo', pass: 'demo' }));
+    const { unmount } = render(<App />);
+    await userEvent.selectOptions(await screen.findByLabelText('Language'), 'tamil');
+    unmount();
+    render(<App />);
+    expect(await screen.findByLabelText('Language')).toHaveValue('tamil');
+  });
+});
