@@ -19,8 +19,8 @@ const data = {
   ],
   get_series_categories: [{ category_id: '10', category_name: 'ENGLISH | AMAZON PRIME' }],
   get_series: [
-    { series_id: 201, name: 'Hunter (Hindi)', category_id: '10', rating_5based: 4.0, added: '5' },
-    { series_id: 202, name: 'Space Show', category_id: '10', rating_5based: 4.2, added: '6' },
+    { series_id: 201, name: 'Hunter (Hindi)', category_id: '10', rating_5based: 4.0, added: '5', cast: 'Suniel Shetty, Jackie Shroff', director: 'Ravi Kumar', genre: 'Action, Crime', plot: 'A detective hunts a ruthless criminal across the city' },
+    { series_id: 202, name: 'Space Show', category_id: '10', rating_5based: 4.2, added: '6', cast: 'Jane Doe, John Roe', director: 'Ann Lee', genre: 'Sci-Fi', plot: 'A spaceship crew discovers an ancient signal' },
   ],
   get_live_categories: [
     { category_id: '20', category_name: 'NEWS' },

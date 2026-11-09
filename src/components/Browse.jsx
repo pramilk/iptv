@@ -129,6 +129,7 @@ export default function Browse({ tab, data, favs, toggleFav, recent, onOpen, onP
     const plays = load('iptv.plays', {});
     out.push({
       title: 'Most Watched by You',
+      removable: true,
       entries: mostWatchedIds(plays, 20).map((id) => {
         const [t, key] = id.split(':');
         return types.includes(t) ? { type: t, x: (data[t]?.items || []).find((x) => String(x.stream_id ?? x.series_id) === key) } : null;

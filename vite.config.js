@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    pool: 'threads', // separate test *processes* occasionally crash at start-up on Windows under load (exit code 0xC0000409)
+    maxWorkers: 4,
     environment: 'node', // component tests opt in to jsdom with a docblock
     setupFiles: ['./src/test/setup.js'],
     include: ['src/**/*.test.{js,jsx}', 'test/**/*.test.js'],

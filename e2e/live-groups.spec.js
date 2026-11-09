@@ -79,3 +79,50 @@ test.describe('live TV search narrows the category list', () => {
     await expect(cats().filter({ hasText: 'HINDI | MOVIES 24/7' })).toHaveCount(1);
   });
 });
+
+test.describe('Live TV top bar and clearing the search', () => {
+  test('search, topics and language are in a bar across the top, above the channel list', async ({ page }) => {
+    await openLive(page);
+    const bar = page.locator('.livebar');
+    await expect(bar.getByPlaceholder('Search…')).toBeVisible();
+    await expect(bar.getByRole('group', { name: 'Topic' })).toBeVisible();
+    await expect(bar.getByLabel('Channel language')).toBeVisible();
+    const barBox = await bar.boundingBox();
+    const listBox = await page.locator('.grid-wrap').boundingBox();
+    expect(barBox.y + barBox.height).toBeLessThanOrEqual(listBox.y + 1); // the bar is above the list
+    await expect(page.locator('.cats .topics')).toHaveCount(0);
+  });
+
+  test('the ✕ clears the search and the full list returns', async ({ page }) => {
+    await openLive(page);
+    const box = page.locator('.livebar').getByPlaceholder('Search…');
+    await box.fill('cricket');
+    await expect(titles(page)).toHaveText(['Cricket HD']);
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(box).toHaveValue('');
+    await expect(box).toBeFocused();
+    await expect(titles(page)).toHaveCount(5);
+    await expect(page.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
+  });
+
+  test('Escape clears the search', async ({ page }) => {
+    await openLive(page);
+    const box = page.locator('.livebar').getByPlaceholder('Search…');
+    await box.fill('news');
+    await expect(titles(page)).toHaveCount(2);
+    await box.press('Escape');
+    await expect(box).toHaveValue('');
+    await expect(titles(page)).toHaveCount(5);
+  });
+
+  test('movies and series search boxes have the ✕ too', async ({ page }) => {
+    await openLive(page);
+    await page.locator('nav').getByRole('button', { name: 'Movies', exact: true }).click();
+    const box = page.getByPlaceholder('Search titles or actors…');
+    await box.fill('space');
+    await expect(page.locator('.count')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(box).toHaveValue('');
+    await expect(page.locator('.count')).toHaveCount(0); // back to the rows
+  });
+});

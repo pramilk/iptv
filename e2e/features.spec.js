@@ -13,7 +13,7 @@ async function login(page) {
   await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
 async function search(page, text) {
-  await page.getByPlaceholder('Search titles…').fill(text);
+  await page.getByPlaceholder('Search titles or actors…').fill(text);
   await expect(page.locator('.count')).toBeVisible();
 }
 // Answer window.prompt / confirm / alert dialogs in order.
@@ -137,7 +137,7 @@ test.describe('profiles', () => {
     const card = page.locator('.card').filter({ hasText: 'Space Quest' });
     await card.hover();
     await card.getByTitle('Favorite').click();
-    await page.getByPlaceholder('Search titles…').fill('');
+    await page.getByPlaceholder('Search titles or actors…').fill('');
 
     // create a kids profile (name, "kids?" confirm, PIN)
     answer(page, ['Junior', '1234']);

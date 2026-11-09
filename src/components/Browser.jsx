@@ -9,7 +9,10 @@ import Card from './Card.jsx';
 import Player from './Player.jsx';
 import Detail from './Detail.jsx';
 import NowNext from './NowNext.jsx';
+import SearchBox from './SearchBox.jsx';
 import { TOPICS, LIVE_LANGS, topicOf, liveLangOf } from '../liveGroups.js';
+import { rankMatches } from '../search.js';
+import { searchPeople, personCredits, buildIndex, matchTitle, kindOf } from '../tmdb.js';
 
 const PAGE = 60;
 
@@ -136,9 +139,36 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
   }, [data, tab, favs, liveAllowed]);
 
   // titles matching the search box (everything when it is empty)
-  const matches = useMemo(
-    () => (dq ? all.filter(({ x }) => (x._n ?? x.name.toLowerCase()).includes(dq)) : all),
-    [all, dq]);
+  // Beyond the title: cast / genre / description (series list), and an actor's films via TMDB (movies).
+  const [people, setPeople] = useState([]);
+  const indexCache = useRef({});
+  const indexFor = (t) => {
+    if (indexCache.current[t]?.src !== data[t]) indexCache.current[t] = { src: data[t], idx: buildIndex(data[t]?.items || []) };
+    return indexCache.current[t].idx;
+  };
+  useEffect(() => {
+    if (!tmdbKey || dq.length < 3 || tab === 'live' || tab === 'fav') { setPeople([]); return undefined; }
+    let dead = false;
+    (async () => {
+      const found = await searchPeople(dq);
+      const out = [];
+      for (const p of found.slice(0, 2)) {
+        const entries = [];
+        for (const c of await personCredits(p.id)) {
+          const t = c.media_type === 'tv' ? 'series' : 'vod';
+          if (!sections.includes(t)) continue;
+          const m = matchTitle(indexFor(t), c); // data is already filtered (language, CAM, parental…)
+          if (m) entries.push({ x: m, type: t, hint: `Cast: ${p.name}` });
+        }
+        if (entries.length) out.push(...entries);
+      }
+      if (!dead) setPeople(out);
+    })();
+    return () => { dead = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tmdbKey, dq, tab, data]);
+
+  const matches = useMemo(() => rankMatches(all, dq, people), [all, dq, people]);
 
   // per-category counts reflect the search, so categories with no matches can be hidden
   const counts = useMemo(() => {
@@ -211,13 +241,15 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
     save('iptv.plays', bumpPlays(load('iptv.plays', {}), id));
   };
   const [rev, setRev] = useState(0); // bumps when the player closes so progress bars refresh
-  const closePlayer = () => { setPlaying(null); setRev((r) => r + 1); };
+  const closePlayer = () => { setPlaying(null); setPip(false); setRev((r) => r + 1); };
   const clearHistory = () => {
     setRecent([]); setRecentLive([]); setPlays({});
     ['iptv.recent', 'iptv.pos', 'iptv.dur', 'iptv.plays', 'iptv.recentlive'].forEach((k) => remove(k));
     setRev((r) => r + 1);
   };
   const [upNext, setUpNext] = useState(false);
+  const [pip, setPip] = useState(false); // the full-screen player is out in a picture-in-picture window
+  const leavePip = () => { if (typeof document !== 'undefined' && document.pictureInPictureElement) document.exitPictureInPicture?.().catch(() => {}); };
   // remove one title from the history lists (and forget where you stopped watching it)
   const removeHistory = (type, x) => {
     const id = itemId(type, x);
@@ -227,16 +259,21 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
     const pos = load('iptv.pos', {}); const dur = load('iptv.dur', {});
     gone.forEach((r) => { if (r.key) { delete pos[r.key]; delete dur[r.key]; } });
     save('iptv.pos', pos); save('iptv.dur', dur);
+    const pl = load('iptv.plays', {}); delete pl[id]; save('iptv.plays', pl); setPlays(pl);
     setRev((v) => v + 1);
   };
-  const removeRecentLive = (x) => {
+  // forget a channel completely: it leaves both "Recently watched" and "Most watched"
+  const forgetLive = (x) => {
     const n = recentLive.filter((c) => c.stream_id !== x.stream_id);
     setRecentLive(n); save('iptv.recentlive', n);
-    if (!n.length) setCat('all'); // the section disappears when empty
+    const pl = load('iptv.plays', {}); delete pl[itemId('live', x)]; save('iptv.plays', pl); setPlays(pl);
+    const anyPlays = Object.keys(pl).some((k) => k.startsWith('live:'));
+    if ((cat === '__recent' && !n.length) || (cat === '__most' && !anyPlays)) setCat('all'); // the section disappears when empty
   };
   const startPlay = (p, rec) => {
     if (rec) remember(rec.type, rec.x, p.key);
     setUpNext(false);
+    leavePip(); setPip(false); // new content takes over from the pop-out window
     setPlaying({ ...p, rec, startAt: load('iptv.pos', {})[p.key] || 0 });
   };
   const playNext = () => playing?.next && startPlay(playing.next, playing.rec);
@@ -251,18 +288,25 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
 
   const modals = (
     <>
-      {detail && !playing && <Detail {...detail} content={content} tmdbKey={tmdbKey} onClose={closeDetail} onPlay={(p) => startPlay(p, detail)} />}
+      {detail && (!playing || pip) && <Detail {...detail} content={content} tmdbKey={tmdbKey} onClose={closeDetail} onPlay={(p) => startPlay(p, detail)} />}
       {playing && (
-        <div className="overlay-player">
+        <div className={`overlay-player ${pip ? 'pip' : ''}`}>
           <div className="bar">
             <b>{playing.title}</b>
             {playing.next && <button onClick={playNext}>⏭ Next episode</button>}
             <button className="ghost" onClick={closePlayer}>✕ Close</button>
           </div>
           <div className="stage-wrap">
-            <Player url={playing.url} title={playing.title} startAt={playing.startAt} onProgress={onProgress(playing.key)} onEnded={() => playing.next && setUpNext(true)} />
+            <Player url={playing.url} title={playing.title} startAt={playing.startAt} onProgress={onProgress(playing.key)} onEnded={() => playing.next && setUpNext(true)} onPip={setPip} />
             {upNext && playing.next && <UpNext key={playing.next.key} title={playing.next.title} onPlay={playNext} onCancel={() => setUpNext(false)} />}
           </div>
+        </div>
+      )}
+      {playing && pip && (
+        <div className="pip-pill" role="status">
+          <span>▶ {playing.title} is playing in picture-in-picture</span>
+          <button onClick={leavePip}>Return</button>
+          <button className="ghost" onClick={closePlayer}>Stop</button>
         </div>
       )}
     </>
@@ -273,15 +317,15 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
       <main className="netflix">
         <div className="nbar">
           <Filters f={flt} setF={setFlt} onContent={onContent} onPin={onPin} locked={locked} />
-          <input className="search" placeholder="Search titles…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchBox value={q} onChange={setQ} placeholder="Search titles or actors…" />
         </div>
         {loading ? (
           <div className="grid pad">{Array.from({ length: 18 }, (_, i) => <div key={i} className="card skeleton" />)}</div>
         ) : dq || filtersOn ? (
           <div className="grid pad">
             <div className="count">{filtered.length} result{filtered.length === 1 ? '' : 's'}</div>
-            {visible.map(({ x, type }) => (
-              <Card key={itemId(type, x)} x={x} fav={!!favs[itemId(type, x)]}
+            {visible.map(({ x, type, hint }) => (
+              <Card key={itemId(type, x)} x={x} hint={hint} fav={!!favs[itemId(type, x)]}
                 onFav={() => toggleFav(type, x)} onClick={() => open(type, x)} />
             ))}
             {visible.length === 0 && <div className="empty">Nothing found.</div>}
@@ -295,25 +339,30 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
     );
   }
 
+  // Live TV: search, topic chips and the language / region dropdown sit in a bar across the top
+  const liveBar = tab === 'live' && (
+    <div className="livebar">
+      <SearchBox value={q} onChange={setQ} placeholder="Search…" />
+      <div className="topics" role="group" aria-label="Topic">
+        <button className={grp.topic === 'all' ? 'on' : ''} onClick={() => setGroup({ topic: 'all' })}>All</button>
+        {TOPICS.filter(([id]) => topicCounts[id] > 0).map(([id, label]) => (
+          <button key={id} className={grp.topic === id ? 'on' : ''} onClick={() => setGroup({ topic: id })}>{label} <em>{topicCounts[id]}</em></button>
+        ))}
+      </div>
+      <select value={grp.lang} onChange={(e) => setGroup({ lang: e.target.value })} aria-label="Channel language">
+        {LIVE_LANGS.filter(([id]) => id === 'all' || id === grp.lang || langCounts[id] > 0).map(([id, label]) => (
+          <option key={id} value={id}>{id === 'all' ? label : `${label} (${langCounts[id] || 0})`}</option>
+        ))}
+      </select>
+    </div>
+  );
+
   return (
+    <>
+      {liveBar}
     <main className={hasLive ? 'split' : ''}>
       <aside className="cats">
-        <input className="search" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
-        {tab === 'live' && (
-          <div className="livegroups">
-            <div className="topics" role="group" aria-label="Topic">
-              <button className={grp.topic === 'all' ? 'on' : ''} onClick={() => setGroup({ topic: 'all' })}>All</button>
-              {TOPICS.filter(([id]) => topicCounts[id] > 0).map(([id, label]) => (
-                <button key={id} className={grp.topic === id ? 'on' : ''} onClick={() => setGroup({ topic: id })}>{label} <em>{topicCounts[id]}</em></button>
-              ))}
-            </div>
-            <select value={grp.lang} onChange={(e) => setGroup({ lang: e.target.value })} aria-label="Channel language">
-              {LIVE_LANGS.filter(([id]) => id === 'all' || id === grp.lang || langCounts[id] > 0).map(([id, label]) => (
-                <option key={id} value={id}>{id === 'all' ? label : `${label} (${langCounts[id] || 0})`}</option>
-              ))}
-            </select>
-          </div>
-        )}
+        {tab !== 'live' && <SearchBox value={q} onChange={setQ} placeholder="Search…" />}
         {tab !== 'fav' && (
           <div className="catlist">
             <div className={cat === 'all' ? 'on' : ''} onClick={() => setCat('all')}><span>All</span><em>{matches.length}</em></div>
@@ -340,10 +389,10 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
           <div className="empty">{tab === 'fav' ? 'No favorites yet — tap ☆ on anything to add it.' : cat === '__fav' ? 'No favourite channels yet — tap ☆ on a channel to add it.' : 'Nothing found.'}</div>
         ) : (
           <div className={`grid ${hasLive ? 'live-list' : ''}`}>
-            {visible.map(({ x, type }) => (
-              <Card key={itemId(type, x)} x={x} live={type === 'live'} fav={!!favs[itemId(type, x)]}
+            {visible.map(({ x, type, hint }) => (
+              <Card key={itemId(type, x)} x={x} hint={hint} live={type === 'live'} fav={!!favs[itemId(type, x)]}
                 active={type === 'live' && channel?.stream_id === x.stream_id}
-                onRemove={type === 'live' && cat === '__recent' ? () => removeRecentLive(x) : undefined}
+                onRemove={type === 'live' && (cat === '__recent' || cat === '__most') ? () => forgetLive(x) : undefined}
                 onFav={() => toggleFav(type, x)} onClick={() => open(type, x)} />
             ))}
           </div>
@@ -368,5 +417,6 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
 
       {modals}
     </main>
+    </>
   );
 }

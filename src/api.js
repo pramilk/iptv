@@ -1,5 +1,6 @@
 import { yearOf, ratingOf, isMatureText } from './filters.js';
 import { tagLang, CAM_TITLE } from './languages.js';
+import { textFields } from './search.js';
 
 export const P = (u) => '/p?u=' + encodeURIComponent(u);
 // poster / backdrop images: the server fetches them from any public host, accepts images only, and caches them
@@ -76,6 +77,8 @@ export function enrich(items) {
     x._tag = tagLang(name);
     x._cam = CAM_TITLE.test(name);
     x._mature = isMatureText(name);
+    const t = textFields(x);
+    if (t) Object.assign(x, t);
   }
   return items;
 }

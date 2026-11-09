@@ -107,3 +107,15 @@ export function isBlocked(mode, cert) {
 // remember provider-item → TMDB id (so recommendations don't need a search every time)
 export const tmdbIds = () => load('iptv.tmdbids', {});
 export const rememberTmdbId = (id, tmdbId) => { const m = tmdbIds(); if (m[id] !== tmdbId) { m[id] = tmdbId; save('iptv.tmdbids', m); } };
+
+// ---- people (actor search for movies, whose provider list has no cast)
+export async function searchPeople(query) {
+  const r = await tget('/search/person', { query });
+  return (r?.results || []).filter((p) => p.known_for_department === 'Acting' || !p.known_for_department).slice(0, 3).map((p) => ({ id: p.id, name: p.name }));
+}
+// films and shows an actor appeared in, most popular first
+export async function personCredits(id) {
+  const r = await tget(`/person/${id}/combined_credits`);
+  return (r?.cast || []).filter((c) => c.media_type === 'movie' || c.media_type === 'tv')
+    .sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, 80);
+}

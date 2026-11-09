@@ -12,7 +12,7 @@ async function login(page, user = 'demo', pass = 'demo') {
 }
 // Search is debounced; wait until the results grid replaces the rows.
 async function search(page, text) {
-  await page.getByPlaceholder('Search titles…').fill(text);
+  await page.getByPlaceholder('Search titles or actors…').fill(text);
   if (text) await expect(page.locator('.count')).toBeVisible();
   else await expect(page.locator('.count')).toHaveCount(0);
 }
@@ -80,7 +80,7 @@ test.describe('browsing & filters', () => {
   });
 
   test('search narrows the list', async ({ page }) => {
-    await page.getByPlaceholder('Search titles…').fill('space');
+    await page.getByPlaceholder('Search titles or actors…').fill('space');
     await expect(titles(page)).toHaveText(['Space Quest (2025)']);
   });
 

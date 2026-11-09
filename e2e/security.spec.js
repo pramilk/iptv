@@ -14,7 +14,7 @@ async function login(page) {
   await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
 async function search(page, text) {
-  await page.getByPlaceholder('Search titles…').fill(text);
+  await page.getByPlaceholder('Search titles or actors…').fill(text);
   await expect(page.locator('.count')).toBeVisible();
 }
 
@@ -139,7 +139,7 @@ test.describe('removing items from history', () => {
     await page.getByRole('button', { name: /Play/ }).last().click();
     await page.getByRole('button', { name: /Close/ }).click();
     await page.keyboard.press('Escape');
-    await page.getByPlaceholder('Search titles…').fill('');
+    await page.getByPlaceholder('Search titles or actors…').fill('');
     const row = page.locator('.row').filter({ has: page.getByText('Previously Watched') });
     await expect(row.getByText('Space Quest (2025)')).toBeVisible();
     await row.getByLabel('Remove Space Quest (2025) from history').click({ force: true });

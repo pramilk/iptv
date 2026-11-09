@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { PI, itemImg } from '../api.js';
 
-export default function Card({ x, live, fav, onFav, onClick, active, progress, onRemove }) {
+export default function Card({ x, live, fav, onFav, onClick, active, progress, onRemove, hint }) {
   const [bad, setBad] = useState(false);
   const img = itemImg(x);
   const rating = Number(x.rating_5based) * 2;
@@ -19,6 +19,7 @@ export default function Card({ x, live, fav, onFav, onClick, active, progress, o
         {progress > 0 && <div className="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)}><i style={{ width: `${Math.round(progress * 100)}%` }} /></div>}
       </div>
       <div className="title" title={x.name}>{x.name}</div>
+      {hint && <div className="hint">{hint}</div>}
       {live && star}
       {live && remove}
     </div>

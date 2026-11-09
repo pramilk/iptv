@@ -4,7 +4,7 @@ import { P } from '../api.js';
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 export const SLEEP_MINUTES = [0, 15, 30, 60, 90];
 
-export default function Player({ url, title, live, startAt = 0, onProgress, onNext, onPrev, onEnded }) {
+export default function Player({ url, title, live, startAt = 0, onProgress, onNext, onPrev, onEnded, onPip }) {
   const ref = useRef(null);
   const wrap = useRef(null);
   const [state, setState] = useState('loading'); // loading | ok | error | asleep
@@ -13,7 +13,7 @@ export default function Player({ url, title, live, startAt = 0, onProgress, onNe
   const [sleep, setSleep] = useState(0); // minutes, 0 = off
   const speedRef = useRef(1);
   const cb = useRef({});
-  cb.current = { onProgress, onNext, onPrev, onEnded };
+  cb.current = { onProgress, onNext, onPrev, onEnded, onPip };
   speedRef.current = speed;
 
   useEffect(() => {
@@ -28,6 +28,10 @@ export default function Player({ url, title, live, startAt = 0, onProgress, onNe
     v.addEventListener('playing', ok);
     v.addEventListener('error', fail);
     v.addEventListener('ended', ended);
+    const pipOn = () => cb.current.onPip?.(true);
+    const pipOff = () => cb.current.onPip?.(false);
+    v.addEventListener('enterpictureinpicture', pipOn);
+    v.addEventListener('leavepictureinpicture', pipOff);
 
     const direct = () => {
       v.src = P(url);
@@ -62,6 +66,8 @@ export default function Player({ url, title, live, startAt = 0, onProgress, onNe
       v.removeEventListener('playing', ok);
       v.removeEventListener('error', fail);
       v.removeEventListener('ended', ended);
+      v.removeEventListener('enterpictureinpicture', pipOn);
+      v.removeEventListener('leavepictureinpicture', pipOff);
       hls?.destroy();
       v.removeAttribute('src');
       v.load();

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IPTV Player for Windows</title>
+  <meta name="description" content="A fast, Netflix-style player for your own IPTV subscription. Live TV with a TV guide, movies, series, profiles and parental controls. Free download for Windows.">
+  <meta name="theme-color" content="#141414">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><img src="/icon-192.png" alt="" width="28" height="28"> IPTV Player</a>
+    <nav aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Your IPTV, <span class="accent">Netflix-style</span>.</h1>
+      <p class="lead">A fast, tidy player for <strong>your own</strong> Xtream Codes IPTV subscription. Live TV with a TV guide, movies, series, favourites, watch history, profiles and parental controls.</p>
+
+      <div class="download">
+        <a class="btn" id="dl" href="/download/IPTV-Player.exe" download>
+          <span class="btn-main">Download for Windows</span>
+          <span class="btn-sub" id="dl-meta">Windows 10 / 11 · 64-bit</span>
+        </a>
+        <p class="small muted">Free. No account and no installer. A tiny starter that sets everything up for you.</p>
+      </div>
+
+      <details class="verify">
+        <summary>Verify your download (recommended)</summary>
+        <p>The SHA-256 checksum of the file should be:</p>
+        <p><code id="sha">loading…</code> <button type="button" id="copy" class="link" hidden>Copy</button></p>
+        <p>To check, open PowerShell in your Downloads folder and run:</p>
+        <pre><code>Get-FileHash .\IPTV-Player.exe -Algorithm SHA256</code></pre>
+        <p class="small muted">If the two values differ, delete the file and download it again.</p>
+      </details>
+    </section>
+
+    <section id="features" class="grid">
+      <h2>What you get</h2>
+      <ul class="cards">
+        <li><h3>Live TV with a TV guide</h3><p>Now and next on every channel that has guide data. Browse by topic (News, Sports, Movies, Kids…) and by language or region. Favourite channels, most watched and recently watched.</p></li>
+        <li><h3>Movies and series</h3><p>A Netflix-style home with a banner, scrolling rows, trailers, continue watching and auto-play of the next episode.</p></li>
+        <li><h3>Filters that help</h3><p>Language, year, minimum rating and sort order. Cinema-recording (CAM) copies are hidden by default.</p></li>
+        <li><h3>Profiles and parental controls</h3><p>Separate favourites, history and settings per person. Kids profiles with a PIN, and "Hide 18+" or "Kids only" restrictions.</p></li>
+        <li><h3>Fast</h3><p>Your catalogue is cached on your PC and refreshed quietly in the background, so the app opens quickly.</p></li>
+        <li><h3>Private by design</h3><p>Your login is stored encrypted on your own computer. There are no accounts and no tracking.</p></li>
+      </ul>
+    </section>
+
+    <section id="install" class="steps">
+      <h2>How to install</h2>
+      <ol>
+        <li><strong>Download</strong> <code>IPTV-Player.exe</code> using the button above.</li>
+        <li><strong>Double-click it.</strong> The first time, it downloads what it needs (about 37 MB, once) and checks it is genuine. Then a window opens and your browser opens the player. Keep that window open while you watch.</li>
+        <li><strong>Sign in</strong> with the server address, username and password from your IPTV provider.</li>
+      </ol>
+      <div class="note">
+        <h3>"Windows protected your PC"?</h3>
+        <p>This is normal for a new program from an independent developer: the file isn't digitally signed yet. Click <strong>More info</strong>, then <strong>Run anyway</strong>. If you'd like to be sure the file is genuine, compare its checksum (see above).</p>
+      </div>
+      <p><strong>What you need:</strong> Windows 10 or 11 (64-bit), an internet connection for the first start, and your own IPTV subscription. Nothing else to install.</p>
+    </section>
+
+    <section id="faq" class="faq">
+      <h2>Questions</h2>
+      <details><summary>Does it include channels or playlists?</summary><p>No. IPTV Player is only a player, like VLC. It contains no channels, playlists or provider, and it is not affiliated with any IPTV service. You sign in with your own subscription and are responsible for having the right to view what you watch.</p></details>
+      <details><summary>Where is my password stored?</summary><p>Only on your own computer, encrypted. It is sent only to your own IPTV provider, through the small local server built into the program.</p></details>
+      <details><summary>Does it collect any data?</summary><p>No accounts, analytics or telemetry. On start-up the starter asks this website for the latest version (so Cloudflare sees your IP address), and the first time it downloads Node.js from nodejs.org. The optional recommendations feature uses your own free TMDB key and sends the titles you open to TMDB. Trailers play from YouTube when you choose to watch them. This website is served by Cloudflare, which keeps ordinary server logs.</p></details>
+      <details><summary>How do I quit?</summary><p>Close the window that opened with the program (or press Ctrl+C in it).</p></details>
+      <details><summary>Mac, Linux, Android or iPhone?</summary><p>Not yet. This release is for Windows only.</p></details>
+      <details><summary>How do I update?</summary><p>You don't have to. Each time you start it, the starter checks this website for a newer version, verifies it, and installs it. Your settings, favourites and history carry over.</p></details>
+      <details><summary>Is it safe?</summary><p>Updates are digitally signed. The starter only installs one that carries a valid signature, matches its checksum, and is newer than what you have; anything else is ignored. The Node.js runtime it downloads is checked against a fixed checksum. Everything is installed in your own user folder (<code>%LOCALAPPDATA%\IPTV Player</code>) and never needs administrator rights. To remove it, delete that folder and the starter file.</p></details>
+    </section>
+  </main>
+
+  <footer>
+    <p><span id="ver">IPTV Player</span> · <span id="date"></span></p>
+    <p class="small muted">IPTV Player is an independent project and is not affiliated with any IPTV provider. It does not provide, host or link to any content.</p>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

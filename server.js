@@ -24,7 +24,12 @@ const net = require('net');
 const dns = require('dns');
 const zlib = require('zlib');
 const crypto = require('crypto');
+const { spawn } = require('child_process');
 const { URL } = require('url');
+
+// When packaged as a single executable (Node SEA) the app's files live inside the .exe instead of ./dist.
+const sea = (() => { try { return require('node:sea'); } catch { return null; } })();
+const IS_SEA = !!(sea && sea.isSea && sea.isSea());
 
 const PORT = process.env.PORT || 3000;
 const MIME = {
@@ -282,14 +287,18 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
     const root = path.resolve(dist);
     const f = path.resolve(root, '.' + (rel === '/' ? '/index.html' : rel));
     if (f !== root && !f.startsWith(root + path.sep)) return send(res, 403, 'forbidden');
-    fs.readFile(f, (err, data) => {
+    const done = (err, data) => {
       if (err) return send(res, 404, 'not found');
       const h = { ...BASE_HEADERS, 'Content-Security-Policy': CSP, 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' };
       if (rel.startsWith('/assets/')) h['Cache-Control'] = 'public, max-age=31536000, immutable'; // hashed file names
       else h['Cache-Control'] = 'no-cache';                                                           // index.html, sw.js, manifest
       res.writeHead(200, h);
       res.end(req.method === 'HEAD' ? undefined : data);
-    });
+    };
+    if (IS_SEA) { // files embedded in the executable (exact names only, so there is nothing to traverse)
+      try { return done(null, Buffer.from(sea.getAsset((rel === '/' ? '/index.html' : rel).replace(/^\//, '')))); } catch (e) { return done(e); }
+    }
+    return fs.readFile(f, done);
   }
 
   return http.createServer((req, res) => {
@@ -304,7 +313,34 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
 }
 
 const server = createApp();
-if (require.main === module) server.listen(PORT, '127.0.0.1', () => console.log(`IPTV app running: http://localhost:${PORT}`));
+
+function openBrowser(url) {
+  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* the address is printed anyway */ }
+}
+
+// Listen on the first free port from PORT upwards (so a second copy, or another program, doesn't block it).
+function start() {
+  const first = Number(PORT) || 3000;
+  let port = first;
+  const attempt = () => {
+    server.once('error', (e) => {
+      if (e.code === 'EADDRINUSE' && port < first + 20) { port += 1; attempt(); return; }
+      console.error('Could not start the server:', e.message);
+      process.exit(1);
+    });
+    server.once('listening', () => {
+      const url = `http://localhost:${port}`;
+      console.log(`IPTV Player is running at ${url}`);
+      if (IS_SEA) console.log('Keep this window open while you watch. Close it (or press Ctrl+C) to quit.');
+      if ((IS_SEA || process.env.IPTV_OPEN_BROWSER === '1') && process.env.IPTV_NO_BROWSER !== '1') openBrowser(url);
+    });
+    server.listen(port, '127.0.0.1');
+  };
+  attempt();
+}
+if (require.main === module || IS_SEA) start();
 module.exports = server;
 module.exports.createApp = createApp;
 module.exports.isPrivateIp = isPrivateIp;

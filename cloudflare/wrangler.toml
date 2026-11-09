@@ -1,0 +1,8 @@
+name = "iptv-player"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "public"
+
+# the installer lives in R2 (Pages itself only allows files up to 25 MB)
+[[r2_buckets]]
+binding = "DOWNLOADS"
+bucket_name = "iptv-player-downloads"

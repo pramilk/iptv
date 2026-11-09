@@ -9,3 +9,7 @@ Thumbs.db
 .idea/
 playwright-report/
 test-results/
+build/
+cloudflare/public/version.json
+cloudflare/.wrangler/
+.wrangler/

@@ -111,7 +111,7 @@ describe('Browser — filters give a results grid', () => {
 describe('Browser — search', () => {
   it('filters titles as you type', async () => {
     renderBrowser('vod');
-    await userEvent.type(await screen.findByPlaceholderText('Search titles…'), 'space');
+    await userEvent.type(await screen.findByPlaceholderText('Search titles or actors…'), 'space');
     await waitFor(() => expect(titles()).toEqual(['Space Quest (2025)']));
     expect(screen.getByText('1 result')).toBeInTheDocument();
   });
