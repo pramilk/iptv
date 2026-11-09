@@ -24,9 +24,23 @@ const step = (n, title) => console.log(`\n${'='.repeat(70)}\n  ${n}. ${title}\n$
 const fail = (msg) => { console.error(`\nDEPLOY STOPPED: ${msg}\nNothing was published.`); process.exit(1); };
 function sh(cmd, args, { cwd = root, capture = false } = {}) {
   const r = spawnSync(cmd, args, { cwd, shell: true, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit', encoding: 'utf8', env: process.env });
-  return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}` };
+  return { ok: r.status === 0, status: r.status, signal: r.signal, error: r.error, out: `${r.stdout || ''}${r.stderr || ''}` };
 }
-const must = (title, cmd, args, opts) => { if (!sh(cmd, args, opts).ok) fail(`${title} failed.`); };
+// opts.capture: collect the output and print it afterwards, so a failing step always shows its reason
+// Windows sometimes kills the test runner itself at start-up (0xC0000409) before any test has run. That is not a
+// test result, so such a crash (and only that) is retried; a real failing test exits with 1 and still stops the deploy.
+const CRASH = 3221226505;
+const must = (title, cmd, args, opts) => {
+  let r = sh(cmd, args, opts);
+  for (let i = 1; i <= 3 && !r.ok && r.status === CRASH; i++) {
+    console.log(`
+  ${title}: the test runner crashed (exit code ${CRASH}) before finishing. Trying again (${i}/3)...
+`);
+    r = sh(cmd, args, opts);
+  }
+  if (opts && opts.capture && r.out.trim()) console.log(r.out.trimEnd());
+  if (!r.ok) fail(`${title} failed (${r.error ? r.error.message : r.signal ? `stopped by ${r.signal}` : `exit code ${r.status}`}).`);
+};
 
 (async () => {
   // ---- before anything else: can we actually publish?
@@ -63,12 +77,12 @@ const must = (title, cmd, args, opts) => { if (!sh(cmd, args, opts).ok) fail(`${
   ];
   for (const [name, type] of files) {
     console.log(`  ${name}`);
-    must(`Upload of ${name}`, 'npx', ['--yes', 'wrangler', 'r2', 'object', 'put', `${BUCKET}/${name}`, '--file', `"${path.join(out, name)}"`, '--content-type', type, '--remote'], { cwd: cf });
+    must(`Upload of ${name}`, 'npx', ['--yes', 'wrangler', 'r2', 'object', 'put', `${BUCKET}/${name}`, '--file', `"${path.join(out, name)}"`, '--content-type', type, '--remote'], { cwd: cf, capture: true });
   }
 
   step(6, 'Deploying the page to Cloudflare Pages');
   fs.copyFileSync(path.join(out, 'version.json'), path.join(cf, 'public', 'version.json'));
-  must('Pages deploy', 'npx', ['--yes', 'wrangler', 'pages', 'deploy', 'public', '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true'], { cwd: cf });
+  must('Pages deploy', 'npx', ['--yes', 'wrangler', 'pages', 'deploy', 'public', '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true'], { cwd: cf, capture: true });
 
   step(7, 'Checking what is live');
   await verify(out, manifest);

@@ -46,7 +46,7 @@ describe('Live TV topics', () => {
     renderLive();
     await screen.findByText('BBC World');
     const chips = within(screen.getByRole('group', { name: 'Topic' })).getAllByRole('button').map((b) => b.textContent);
-    expect(chips).toEqual(['All', 'News 3', 'Sports 1', 'Movies 1', 'Adult 18+ 1']);
+    expect(chips).toEqual(['All', 'News 3', 'Sports 1', 'Movies 1']); // no Adult chip, even though adult channels exist
   });
 
   it('filters channels and categories to the chosen topic', async () => {

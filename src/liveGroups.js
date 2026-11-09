@@ -1,3 +1,5 @@
+import { matchesAdultWords } from './filters.js';
+
 // Live TV grouping: classify each provider category by topic (News, Sports…) and by language / region.
 // Works purely from the category name, e.g. "SPORTS | CRICKET", "TAMIL | NEWS", "HINDI | MOVIES 24/7".
 
@@ -20,6 +22,7 @@ const TOPIC_RULES = [
   ['entertainment', /entertainment|\btv\b|drama|general|reality|bigg boss|\bactive\b|\bsd\b|asian|24\/7|^(europe|asia|africa|middle east|south america|canada|usa|uk)\b/i],
 ];
 export function topicOf(name = '') {
+  if (matchesAdultWords(name)) return 'adult'; // the user's own words win
   for (const [id, rx] of TOPIC_RULES) if (rx.test(name)) return id;
   return 'other';
 }

@@ -1,4 +1,4 @@
-// Generates the PWA icons (no dependencies): a red tile with a white play triangle.
+// Generates the app icons (no dependencies): a red tile with a white TV screen and play triangle.
 const fs = require('fs');
 const zlib = require('zlib');
 const path = require('path');
@@ -24,30 +24,52 @@ const chunk = (type, data) => {
   return Buffer.concat([len, td, crc]);
 };
 
+// A red tile with a white TV screen (outline + stand) and a play triangle. The screen and stand keep it distinct from
+// a plain tile-with-triangle, which resembles other companies' logos.
+const BG = [229, 9, 20]; // the app's red accent
+const FG = [255, 255, 255];
 function icon(size, maskable) {
   const px = Buffer.alloc(size * (size * 4 + 1));
-  const pad = maskable ? 0 : size * 0.1; // normal icons are a rounded tile with a margin
-  const r = size * 0.18;
+  const pad = maskable ? 0 : size * 0.06; // normal icons are a rounded tile with a margin
+  const r = size * 0.22;
   const inTile = (x, y) => {
     if (maskable) return true;
     const cx = Math.min(Math.max(x, pad + r), size - pad - r);
     const cy = Math.min(Math.max(y, pad + r), size - pad - r);
     return x >= pad && x <= size - pad && y >= pad && y <= size - pad && (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
   };
-  // white play triangle pointing right, centred
-  const h = size * (maskable ? 0.3 : 0.34); // triangle height
-  const w = h * 0.9;
-  const left = size / 2 - w * 0.38;
-  const mid = size / 2;
-  const inTri = (x, y) => x >= left && x <= left + w && Math.abs(y - mid) <= (h / 2) * (1 - (x - left) / w);
+  const k = maskable ? 0.8 : 1; // maskable icons keep the artwork inside the centre safe zone
+  const u = (v) => size / 2 + (v - 0.5) * size * k; // unit coordinates -> pixels, centred
+  const sx0 = u(0.2), sx1 = u(0.8), sy0 = u(0.26), sy1 = u(0.66), sr = size * 0.07 * k, sw = size * 0.05 * k;
+  const rr = (x, y, x0, y0, x1, y1, rad) => { // inside a rounded rectangle
+    const cx = Math.min(Math.max(x, x0 + rad), x1 - rad);
+    const cy = Math.min(Math.max(y, y0 + rad), y1 - rad);
+    return x >= x0 && x <= x1 && y >= y0 && y <= y1 && (x - cx) ** 2 + (y - cy) ** 2 <= rad * rad;
+  };
+  const inScreen = (x, y) => rr(x, y, sx0, sy0, sx1, sy1, sr) && !rr(x, y, sx0 + sw, sy0 + sw, sx1 - sw, sy1 - sw, Math.max(0, sr - sw));
+  const inStand = (x, y) => (x >= u(0.36) && x <= u(0.64) && y >= u(0.72) && y <= u(0.77))
+    || (x >= u(0.46) && x <= u(0.54) && y >= u(0.66) && y <= u(0.72));
+  const th = size * 0.17 * k, tw = th * 0.9; // play triangle, centred in the screen
+  const tl = (sx0 + sx1) / 2 - tw * 0.38, tm = (sy0 + sy1) / 2;
+  const inTri = (x, y) => x >= tl && x <= tl + tw && Math.abs(y - tm) <= (th / 2) * (1 - (x - tl) / tw);
+  const N = 3; // 3x3 supersampling for smooth edges
   for (let y = 0; y < size; y++) {
     const row = y * (size * 4 + 1);
     px[row] = 0;
     for (let x = 0; x < size; x++) {
+      let a = 0, c = 0;
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const X = x + (i + 0.5) / N, Y = y + (j + 0.5) / N;
+        if (!inTile(X, Y)) continue;
+        a++;
+        if (inScreen(X, Y) || inStand(X, Y) || inTri(X, Y)) c++;
+      }
       const o = row + 1 + x * 4;
-      let rgba = [0, 0, 0, 0];
-      if (inTile(x, y)) rgba = inTri(x, y) ? [255, 255, 255, 255] : [229, 9, 20, 255];
-      px[o] = rgba[0]; px[o + 1] = rgba[1]; px[o + 2] = rgba[2]; px[o + 3] = rgba[3];
+      const t = a ? c / a : 0; // share of white among the covered samples
+      px[o] = Math.round(BG[0] + (FG[0] - BG[0]) * t);
+      px[o + 1] = Math.round(BG[1] + (FG[1] - BG[1]) * t);
+      px[o + 2] = Math.round(BG[2] + (FG[2] - BG[2]) * t);
+      px[o + 3] = Math.round((255 * a) / (N * N));
     }
   }
   const ihdr = Buffer.alloc(13);

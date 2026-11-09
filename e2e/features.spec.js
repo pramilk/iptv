@@ -205,18 +205,18 @@ test.describe('installable app (PWA)', () => {
     expect(j.icons.map((i) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
   });
 
-  test('registers a service worker and still works with it active', async ({ page }) => {
+  test('no service worker stays registered, and the app still works', async ({ page }) => {
     await login(page);
-    const active = await page.evaluate(async () => !!(await navigator.serviceWorker.ready).active);
-    expect(active).toBe(true);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
     await page.reload();
     await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
   });
 
-  test('the service worker never caches the proxy', async ({ page, request }) => {
-    const sw = await (await request.get('/sw.js')).text();
-    expect(sw).toContain("url.pathname === '/p'");
-    expect((await request.get('/sw.js')).headers()['cache-control']).toBe('no-cache');
+  test('the retired service worker file is never cached and caches nothing', async ({ request }) => {
+    const r = await request.get('/sw.js');
+    expect(r.headers()['cache-control']).toBe('no-cache');
+    expect(await r.text()).not.toContain('addAll');
   });
 
   test('has a full-screen button', async ({ page }) => {

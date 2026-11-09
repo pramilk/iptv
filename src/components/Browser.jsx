@@ -345,7 +345,7 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
       <SearchBox value={q} onChange={setQ} placeholder="Search…" />
       <div className="topics" role="group" aria-label="Topic">
         <button className={grp.topic === 'all' ? 'on' : ''} onClick={() => setGroup({ topic: 'all' })}>All</button>
-        {TOPICS.filter(([id]) => topicCounts[id] > 0).map(([id, label]) => (
+        {TOPICS.filter(([id]) => id !== 'adult' && topicCounts[id] > 0).map(([id, label]) => (
           <button key={id} className={grp.topic === id ? 'on' : ''} onClick={() => setGroup({ topic: id })}>{label} <em>{topicCounts[id]}</em></button>
         ))}
       </div>

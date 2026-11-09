@@ -54,8 +54,8 @@ test.describe('live TV grouping', () => {
     await expect(page.locator('.stage .now > b')).toHaveText('Cricket HD');
   });
 
-  test('Hide 18+ removes the Adult topic and its channel', async ({ page }) => {
-    await expect(topic(page, /Adult 18\+/)).toBeVisible();
+  test('there is never an Adult topic chip; Hide 18+ removes the adult channel', async ({ page }) => {
+    await expect(topic(page, /Adult/)).toHaveCount(0);
     await page.locator('nav').getByRole('button', { name: 'Movies', exact: true }).click();
     await page.getByLabel('Content restriction').selectOption('no18');
     await page.locator('nav').getByRole('button', { name: 'Live TV', exact: true }).click();

@@ -97,23 +97,15 @@ export default function App() {
     save('iptv.profiles', list);
   };
 
-  // ---- install as an app + fullscreen ----
-  const [installEvt, setInstallEvt] = useState(null);
+  // ---- fullscreen ----
   const [isFs, setIsFs] = useState(false);
   useEffect(() => {
-    const onPrompt = (e) => { e.preventDefault(); setInstallEvt(e); };
-    const onInstalled = () => setInstallEvt(null);
     const onFs = () => setIsFs(!!document.fullscreenElement);
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
     document.addEventListener('fullscreenchange', onFs);
     return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', onInstalled);
       document.removeEventListener('fullscreenchange', onFs);
     };
   }, []);
-  const install = async () => { installEvt.prompt(); await installEvt.userChoice; setInstallEvt(null); };
   const toggleFs = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
 
   const connect = useCallback(async (cfg) => {
@@ -160,7 +152,6 @@ export default function App() {
         <nav>{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</nav>
         <div className="grow" />
         {exp && <span className="muted small">Expires {exp}</span>}
-        {installEvt && <button className="ghost" onClick={install} title="Install as an app">⬇ Install</button>}
         <button className="ghost" onClick={toggleFs} title={isFs ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">{isFs ? '🗗' : '⛶'}</button>
         <Profiles profiles={profiles} current={profile} onSwitch={switchProfile} onAdd={addProfile} onDelete={deleteProfile} />
         <button className="ghost" onClick={() => setShowSettings(true)} title="Settings" aria-label="Settings">⚙</button>

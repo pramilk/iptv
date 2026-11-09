@@ -77,7 +77,7 @@ test.describe('actor search for movies (needs a TMDB key)', () => {
   test('with a key, an actor search finds their films in your catalogue', async ({ page }) => {
     await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByPlaceholder('Paste key').fill('test-key-123');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await nav(page, 'Movies');
     await box(page).fill('jane doe');
     await expect(titles(page).filter({ hasText: /Space Quest|Old Classic/ })).toHaveCount(2);

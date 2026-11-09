@@ -75,7 +75,7 @@ export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdb
         </div>
         {tid && trailer && (
           <div className="trailer-box">
-            <iframe title="Trailer" src={`https://www.youtube-nocookie.com/embed/${tid}?autoplay=1&rel=0`} allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
+            <iframe title="Trailer" src={`https://www.youtube-nocookie.com/embed/${tid}?autoplay=1&rel=0`} allow="autoplay; encrypted-media; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
             <a className="muted small" href={`https://www.youtube.com/watch?v=${tid}`} target="_blank" rel="noreferrer">Doesn't play? Open on YouTube</a>
           </div>
         )}
