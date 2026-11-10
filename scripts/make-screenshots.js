@@ -72,6 +72,11 @@ function provider(posters) {
     for (let i = 0; i < 50; i++) { try { if ((await fetch(`http://127.0.0.1:${APP}/`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
     const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
     await page.goto(`http://127.0.0.1:${APP}/`);
+    // the sign-in screen, filled with example details (never real ones)
+    await page.getByLabel('Server URL').fill('http://example.com:8080');
+    await page.getByLabel('Username').fill('your-username'); await page.getByLabel('Password').fill('your-password');
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(out, 'login.jpg'), type: 'jpeg', quality: 82, clip: { x: 410, y: 270, width: 460, height: 470 } }); console.log('  login.jpg');
     await page.getByLabel('Server URL').fill(`http://127.0.0.1:${MOCK}`);
     await page.getByLabel('Username').fill('demo'); await page.getByLabel('Password').fill('demo');
     await page.getByRole('button', { name: 'Connect' }).click();
