@@ -12,7 +12,7 @@ describe('matchLang (category names)', () => {
     expect(matchLang('hindi', 'INDIANA JONES | COMPLETE COLLECTION')).toBe(false);
   });
   it('english excludes Hindi-dubbed and Indian categories', () => {
-    expect(matchLang('english', 'ENGLISH | NETFLIX')).toBe(true);
+    expect(matchLang('english', 'ENGLISH | SERIES')).toBe(true);
     expect(matchLang('english', 'ENGLISH | HINDI DUBBED')).toBe(false);
     expect(matchLang('english', 'INDIAN | FHD 2025')).toBe(false);
     expect(matchLang('english', 'INDIANA JONES | COMPLETE COLLECTION')).toBe(true);

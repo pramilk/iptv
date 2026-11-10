@@ -93,7 +93,7 @@ main.split .grid-wrap{flex:0 0 340px;border-right:1px solid var(--b)}
   .d-top{flex-direction:column}.d-top img{width:120px}
 }
 
-/* ===== Netflix theme overrides ===== */
+/* ===== Theme overrides ===== */
 :root{--bg:#141414;--p:#1c1c1c;--p2:#262626;--b:#333;--a:#e50914;--m:#a3a3a3}
 button.on,button.pri{background:var(--a);border-color:var(--a)}
 button:hover{border-color:#fff6}
@@ -103,7 +103,7 @@ nav button{background:transparent;border:0;color:#e5e5e5;padding:6px 10px}
 nav button.on{background:transparent;color:#fff;font-weight:700;border-bottom:2px solid var(--a);border-radius:0}
 .app{overflow:hidden}
 .app > main{overflow:auto}
-main.netflix{display:block;margin-top:-62px;overflow-y:auto;flex:1}
+main.browse{display:block;margin-top:-62px;overflow-y:auto;flex:1}
 .nbar{position:absolute;right:4%;top:14px;z-index:5}
 .nbar .search{margin:0;background:#000a;width:200px}
 .pad{padding:80px 4% 20px}
@@ -139,7 +139,7 @@ main.netflix{display:block;margin-top:-62px;overflow-y:auto;flex:1}
 @media(max-width:800px){
   .row-scroll .card{width:120px}
   .nbar{position:static;padding:8px 4%}.pad{padding-top:12px}
-  main.netflix{margin-top:0}
+  main.browse{margin-top:0}
   .hero{height:50vh}
   .top{position:static;background:#000}
 }

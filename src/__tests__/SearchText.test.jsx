@@ -20,7 +20,7 @@ const movies = enrich([
   { stream_id: 13, name: 'Unrelated Film (2020)', category_id: '1', rating_5based: 4 },
 ]);
 const data = {
-  series: { cats: [{ category_id: '9', category_name: 'ENGLISH | NETFLIX' }], items: series },
+  series: { cats: [{ category_id: '9', category_name: 'ENGLISH | SERIES' }], items: series },
   vod: { cats: [{ category_id: '1', category_name: 'ENGLISH | FHD 2025' }, { category_id: '4', category_name: 'ENGLISH | 2025 CAM' }], items: movies },
   live: { cats: [], items: [] },
 };

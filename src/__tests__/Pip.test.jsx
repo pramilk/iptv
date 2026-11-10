@@ -13,7 +13,7 @@ const data = {
   vod: { cats: [], items: [] },
   live: { cats: [], items: [] },
   series: {
-    cats: [{ category_id: '9', category_name: 'ENGLISH | NETFLIX' }],
+    cats: [{ category_id: '9', category_name: 'ENGLISH | SERIES' }],
     items: [{ series_id: 50, name: 'Space Show', category_id: '9', cover: 'http://i/c.jpg', rating_5based: 4 }],
   },
 };

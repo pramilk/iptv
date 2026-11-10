@@ -46,7 +46,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ info: {} }) }));
 });
 
-describe('Browser — Netflix rows', () => {
+describe('Browser — home rows', () => {
   it('renders the default rows layout with a hero and Recently Added', async () => {
     renderBrowser('vod');
     expect(await screen.findByText('Recently Added')).toBeInTheDocument();
@@ -245,7 +245,7 @@ describe('Browser — Live TV sections', () => {
 describe('Browser — auto-play next episode', () => {
   const seriesData = {
     ...data,
-    series: { cats: [{ category_id: '9', category_name: 'ENGLISH | NETFLIX' }], items: [{ series_id: 50, name: 'Space Show', category_id: '9', cover: 'http://i/c.jpg', rating_5based: 4 }] },
+    series: { cats: [{ category_id: '9', category_name: 'ENGLISH | SERIES' }], items: [{ series_id: 50, name: 'Space Show', category_id: '9', cover: 'http://i/c.jpg', rating_5based: 4 }] },
   };
   const eps = { info: { plot: 'p' }, episodes: { 1: [
     { id: '1', episode_num: 1, title: 'Ep One', container_extension: 'mp4' },

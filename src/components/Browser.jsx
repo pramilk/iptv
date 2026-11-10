@@ -284,7 +284,7 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
     : setDetail({ type, x }));
 
   const hasLive = tab === 'live' || (tab === 'fav' && filtered.some((f) => f.type === 'live'));
-  const netflix = ['home', 'vod', 'series'].includes(tab);
+  const hero = ['home', 'vod', 'series'].includes(tab);
 
   const modals = (
     <>
@@ -312,9 +312,9 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
     </>
   );
 
-  if (netflix) {
+  if (hero) {
     return (
-      <main className="netflix">
+      <main className="browse">
         <div className="nbar">
           <Filters f={flt} setF={setFlt} onContent={onContent} onPin={onPin} locked={locked} />
           <SearchBox value={q} onChange={setQ} placeholder="Search titles or actors…" />

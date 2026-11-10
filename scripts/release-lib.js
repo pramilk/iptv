@@ -81,6 +81,7 @@ function buildApp() {
 function appZip() {
   const dist = path.join(root, 'dist');
   const entries = [{ name: 'server.js', data: fs.readFileSync(path.join(root, 'server.js')) }];
+  entries.push({ name: 'THIRD-PARTY-NOTICES.txt', data: fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.txt')) });
   for (const f of listFiles(dist)) entries.push({ name: `dist/${f}`, data: fs.readFileSync(path.join(dist, f)) });
   return makeZip(entries);
 }

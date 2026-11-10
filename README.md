@@ -1,6 +1,6 @@
 # IPTV Player
 
-A Netflix-style player for **your own** Xtream Codes IPTV subscription: live TV with a TV guide, movies, series,
+A streaming-style player for **your own** Xtream Codes IPTV subscription: live TV with a TV guide, movies, series,
 favourites, watch history, profiles and parental controls. It is only a player. It contains no channels, playlists
 or providers, and you sign in with your own server, username and password.
 

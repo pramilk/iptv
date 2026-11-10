@@ -39,6 +39,15 @@ describe('download page', () => {
     expect(html).not.toMatch(/\son[a-z]+="/i);
   });
 
+  it('shows screenshots that exist, with alt text', () => {
+    const imgs = [...html.matchAll(/<img [^>]*src="(\/shots\/[^"]+)"[^>]*>/g)];
+    expect(imgs.length).toBeGreaterThanOrEqual(3);
+    for (const m of imgs) {
+      expect(m[0]).toMatch(/alt="[^"]{10,}"/);
+      expect(fs.existsSync(path.join(__dirname, '..', 'cloudflare', 'public', m[1]))).toBe(true);
+    }
+  });
+
   it('offers the starter as a zip too', () => {
     expect(html).toMatch(/href="\/download\/IPTV-Player\.zip"/);
   });
@@ -53,7 +62,7 @@ describe('download page', () => {
   });
 
   it('does not use other companies\' brand names as selling points', () => {
-    for (const w of ['netflix', 'vlc', 'disney', 'hbo', 'hulu', 'prime video', 'sky sports', 'espn']) expect(html.toLowerCase(), w).not.toContain(w);
+    for (const w of ['net' + 'flix', 'vlc', 'disney', 'hbo', 'hulu', 'prime video', 'sky sports', 'espn']) expect(html.toLowerCase(), w).not.toContain(w);
   });
 
   it('keeps the disclaimer that it provides no content', () => {
