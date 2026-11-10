@@ -4,6 +4,7 @@ const APP_ZIP = /^app-\d+\.\d+\.\d+\.zip$/;
 
 function describe(name) {
   if (name === 'IPTV-Player.exe') return { type: 'application/octet-stream', attachment: true };
+  if (name === 'IPTV-Player.zip') return { type: 'application/zip', attachment: true };
   if (name === 'IPTV-Player.exe.sha256') return { type: 'text/plain; charset=utf-8', attachment: false };
   if (APP_ZIP.test(name)) return { type: 'application/zip', attachment: true };
   return null;

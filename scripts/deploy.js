@@ -73,6 +73,7 @@ const must = (title, cmd, args, opts) => {
   const files = [
     ['IPTV-Player.exe', 'application/octet-stream'],
     ['IPTV-Player.exe.sha256', 'text/plain'],
+    ['IPTV-Player.zip', 'application/zip'],
     [manifest.app.file, 'application/zip'],
   ];
   for (const [name, type] of files) {
@@ -128,6 +129,9 @@ async function verify(out, local) {
     need(sha(body) === expected, `${name}: the downloaded file does not match its checksum`);
     ok(`${name} downloads and matches its checksum (${(body.length / 1024).toFixed(1)} KB)`);
   }
+  const zr = await fetch(`${site}/download/IPTV-Player.zip`);
+  need(zr.ok && Buffer.from(await zr.arrayBuffer()).subarray(0, 2).toString() === 'PK', 'IPTV-Player.zip is not downloadable');
+  ok('IPTV-Player.zip downloads');
   const part = await fetch(`${site}/download/IPTV-Player.exe`, { headers: { Range: 'bytes=0-99' } });
   need(part.status === 206, 'resuming a download (Range) does not work');
   ok('downloads can be resumed');

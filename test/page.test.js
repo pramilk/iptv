@@ -39,6 +39,10 @@ describe('download page', () => {
     expect(html).not.toMatch(/\son[a-z]+="/i);
   });
 
+  it('offers the starter as a zip too', () => {
+    expect(html).toMatch(/href="\/download\/IPTV-Player\.zip"/);
+  });
+
   it('the download button points at the starter', () => {
     expect(html).toMatch(/id="dl"[^>]*href="\/download\/IPTV-Player\.exe"|href="\/download\/IPTV-Player\.exe"[^>]*id="dl"/);
   });

@@ -1,6 +1,7 @@
 // Builds everything that gets published into build/release/:
 //   IPTV-Player.exe        the small starter
 //   IPTV-Player.exe.sha256
+//   IPTV-Player.zip       the same starter in a zip
 //   app-<version>.zip      the app (server.js + dist/)
 //   version.json           the signed update information
 // Usage: npm run release:build
@@ -32,9 +33,13 @@ function buildRelease() {
   console.log('> building the starter');
   const exe = buildLauncher();
   fs.copyFileSync(exe, path.join(out, 'IPTV-Player.exe'));
+  // the same starter inside a zip: browsers rarely block a zip the way they block an unsigned .exe
+  fs.writeFileSync(path.join(out, 'IPTV-Player.zip'), lib.makeZip([{ name: 'IPTV-Player.exe', data: fs.readFileSync(path.join(out, 'IPTV-Player.exe')) }]));
   const exeSha = lib.sha256File(path.join(out, 'IPTV-Player.exe'));
   fs.writeFileSync(path.join(out, 'IPTV-Player.exe.sha256'), `${exeSha}  IPTV-Player.exe\n`);
   manifest.launcher = { file: 'IPTV-Player.exe', sha256: exeSha, size: fs.statSync(path.join(out, 'IPTV-Player.exe')).size };
+  const zipFile = path.join(out, 'IPTV-Player.zip');
+  manifest.zip = { file: 'IPTV-Player.zip', sha256: lib.sha256File(zipFile), size: fs.statSync(zipFile).size };
   fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify(manifest, null, 2) + '\n');
 
   console.log(`\nRelease ${version} is ready in build/release:`);
