@@ -16,9 +16,12 @@ describe('download page', () => {
   });
 
   it('only uses its own files, and every referenced local file exists', () => {
-    const refs = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('#'));
+    const SITE = 'https://iptv-player-4do.pages.dev';
+    const refs = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('#'))
+      .map((u) => (u.startsWith(SITE + '/') ? u.slice(SITE.length) : u)); // the canonical URL is this same site
     expect(refs.length).toBeGreaterThan(3);
     for (const u of refs) {
+      if (u === 'https://buymeacoffee.com/xqzdksauy8') continue; // the support link is the one allowed outside link
       expect(u, `external reference: ${u}`).toMatch(/^\//);
       if (u.startsWith('/download/')) continue; // served from R2 by the download function
       expect(fs.existsSync(path.join(pub, u.replace(/^\//, ''))), `missing file for ${u}`).toBe(true);
@@ -30,7 +33,7 @@ describe('download page', () => {
   });
 
   it('has nothing the Content-Security-Policy would block (no inline script, style, handlers)', () => {
-    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+    expect(html).not.toMatch(/<script(?![^>]*(?:\bsrc=|type="application\/ld\+json"))[^>]*>/i); // JSON-LD is data, not code
     expect(html).not.toMatch(/<style[\s>]/i);
     expect(html).not.toMatch(/\sstyle="/i);
     expect(html).not.toMatch(/\son[a-z]+="/i);
@@ -52,6 +55,40 @@ describe('download page', () => {
   it('keeps the disclaimer that it provides no content', () => {
     expect(html).toMatch(/not affiliated with any IPTV provider/i);
     expect(html).toMatch(/does not provide, host or link to any content/i);
+  });
+});
+
+describe('search engine setup', () => {
+  const site = 'https://iptv-player-4do.pages.dev';
+  it('has a canonical link, robots meta, and social-preview tags with an image that exists', () => {
+    expect(html).toContain(`<link rel="canonical" href="${site}/">`);
+    expect(html).toMatch(/<meta name="robots" content="index, follow/);
+    for (const k of ['og:title', 'og:description', 'og:url', 'og:image', 'og:type']) expect(html, k).toContain(`property="${k}"`);
+    expect(html).toContain('name="twitter:card"');
+    const img = /property="og:image" content="([^"]+)"/.exec(html)[1];
+    expect(img.startsWith(site + '/')).toBe(true);
+    expect(fs.existsSync(path.join(pub, img.slice(site.length + 1)))).toBe(true);
+  });
+  it('has valid structured data for a software application', () => {
+    const j = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]);
+    expect(j['@type']).toBe('SoftwareApplication');
+    expect(j.downloadUrl).toBe(`${site}/download/IPTV-Player.exe`);
+    expect(j.offers.price).toBe('0');
+  });
+  it('robots.txt points to the sitemap and keeps crawlers out of the downloads', () => {
+    const r = read('robots.txt');
+    expect(r).toContain(`Sitemap: ${site}/sitemap.xml`);
+    expect(r).toMatch(/Disallow: \/download\//);
+    expect(r).not.toMatch(/Disallow: \/\s*$/m);
+  });
+  it('sitemap.xml lists the home page', () => {
+    const x = read('sitemap.xml');
+    expect(x).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect(x).toContain(`<loc>${site}/</loc>`);
+  });
+  it('the Buy me a coffee link is at the very top of the page and opens safely', () => {
+    const body = html.slice(html.indexOf('<body>'));
+    expect(body).toMatch(/^<body>\s*<div class="support"><a href="https:\/\/buymeacoffee\.com\/xqzdksauy8" target="_blank" rel="noopener">/);
   });
 });
 

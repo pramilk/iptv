@@ -9,6 +9,7 @@ code{background:var(--p2);padding:1px 6px;border-radius:4px;font-size:.9em;word-
 pre{background:var(--p2);padding:12px 14px;border-radius:8px;overflow:auto}pre code{background:none;padding:0}
 .muted{color:var(--m)}.small{font-size:.875rem}
 
+.support{background:var(--a);text-align:center;padding:8px 16px;font-size:.92rem}.support a{color:#fff;text-decoration:none;font-weight:600}.support a:hover{text-decoration:underline}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(16px,4vw);border-bottom:1px solid var(--b)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;font-size:1.1rem}
 .top nav{display:flex;gap:18px}.top nav a{text-decoration:none;color:var(--m)}.top nav a:hover{color:var(--t)}
@@ -39,6 +40,15 @@ button.link{background:none;border:0;color:var(--a);cursor:pointer;font:inherit;
 .steps ol{padding-left:1.2rem}.steps li{margin:8px 0}
 .note{background:var(--p);border:1px solid var(--b);border-left:4px solid var(--a);border-radius:8px;padding:12px 16px;margin:18px 0}
 .note p{margin:0;color:var(--m)}
+.warn-steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.warn-steps li{background:var(--p);border:1px solid var(--b);border-radius:12px;padding:16px}
+.warn-steps h3{margin:0 0 10px;font-size:1rem}.warn-steps p{margin:10px 0 0;color:var(--m);font-size:.9rem}
+.mock{background:var(--p2);border:1px solid var(--b);border-radius:10px;padding:12px 14px}
+.mock-title{font-weight:600;display:flex;gap:8px;align-items:center}.mock-icon{color:#e8a200}
+.mock-text{color:var(--m);font-size:.9rem;margin-top:6px}
+.mock-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.mock-btn{border:1px solid var(--b);border-radius:999px;padding:4px 12px;font-size:.82rem;color:var(--m)}
+.mock-btn.pick{background:var(--a);border-color:var(--a);color:#fff;font-weight:600}
 
 footer{max-width:980px;margin:64px auto 0;padding:24px max(16px,4vw) 48px;border-top:1px solid var(--b);text-align:center}
 footer p{margin:4px 0}

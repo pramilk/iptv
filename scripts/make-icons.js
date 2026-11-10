@@ -90,4 +90,7 @@ fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'icon-192.png'), icon(192, false));
 fs.writeFileSync(path.join(out, 'icon-512.png'), icon(512, false));
 fs.writeFileSync(path.join(out, 'icon-maskable-512.png'), icon(512, true));
-console.log('icons written to public/');
+// the download page uses the same icons
+const site = path.join(__dirname, '..', 'cloudflare', 'public');
+if (fs.existsSync(site)) for (const f of ['icon-192.png', 'icon-512.png']) fs.copyFileSync(path.join(out, f), path.join(site, f));
+console.log('icons written to public/ and cloudflare/public/');
