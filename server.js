@@ -5,8 +5,8 @@
 //    rebinding) and cross-site requests are refused (Sec-Fetch-Site / Origin). No CORS headers are sent,
 //    so other websites can neither call it nor read its responses.
 //  * It only forwards to the provider the user logged in with (registered by the app's player_api.php login
-//    call), to hosts that provider's own redirects / playlists point at, and, for poster images only, to any
-//    public host.
+//    call) or to the playlist they opened (pl=1), to hosts that its redirects / playlists point at, and, for
+//    poster images only, to any public host.
 //  * Addresses on the local network are refused (checked again at connection time, so DNS tricks don't
 //    help), unless the provider itself is on the local network.
 //  * Responses are marked with a strict Content-Security-Policy and nosniff.
@@ -41,6 +41,10 @@ const IMG_MAX = 8 * 1024 * 1024;
 const IMG_TTL = 7 * 24 * 3600 * 1000;
 const CACHE_MAX = 200 * 1024 * 1024;
 const CLOSE_GRACE = 5000; // long enough for a page reload to reconnect
+const FIRST_PAGE_WAIT = 5 * 60 * 1000; // give up if the window this program opens never appears
+const PLAYLIST_MAX = 60 * 1024 * 1024;
+const HLS_MAX = 10 * 1024 * 1024;
+const LISTED_MAX = 50000; // hosts named by opened playlists
 const ALLOWED_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', ...(process.env.ALLOWED_HOSTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)]);
 
 const CSP = [
@@ -99,11 +103,14 @@ async function hostIsPrivate(hostname) {
 }
 
 // ---------------------------------------------------------------- the server
-function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'), cacheDir, onIdle, closeGrace = CLOSE_GRACE } = {}) {
+function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'), cacheDir, onIdle, closeGrace = CLOSE_GRACE, firstPageWait = FIRST_PAGE_WAIT } = {}) {
   cacheDir ||= process.env.IPTV_CACHE_DIR
     || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.cache'), 'iptv-player', 'cache');
   const providers = new Set();   // host:port the user logged in with
   const trusted = new Map();     // host:port -> may be a local-network address?
+  const listed = new Map();      // the same, for hosts named by an opened playlist (too many for `trusted`)
+  const known = (hp) => trusted.has(hp) || listed.has(hp);
+  const mayBeLocal = (hp) => (trusted.has(hp) ? trusted.get(hp) : listed.get(hp)) === true;
   const trust = (hp, allowPrivate) => {
     trusted.set(hp, allowPrivate);
     if (trusted.size > 500) { for (const k of trusted.keys()) { if (!providers.has(k)) { trusted.delete(k); if (trusted.size <= 400) break; } } }
@@ -173,11 +180,12 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
     if (!/^https?:$/.test(t.protocol)) return send(res, 400, 'bad protocol');
     if (t.username || t.password) return send(res, 400, 'credentials in URL are not allowed');
     const hp = t.host.toLowerCase();
+    if (u.searchParams.get('pl') === '1') return openPlaylist(res, t);
     if (!trusted.has(hp) && !image) {
       if (/\/player_api\.php$/.test(t.pathname)) { // the app's login call registers the provider
         providers.add(hp);
         trust(hp, await hostIsPrivate(t.hostname));
-      } else return send(res, 403, 'host is not the logged-in provider');
+      } else if (!listed.has(hp)) return send(res, 403, 'host is not the logged-in provider');
     }
     if (image) {
       const key = keyOf(t.href);
@@ -185,7 +193,61 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
       if (hit) return res.writeHead(200, imageHeaders(hit.type, 'HIT')), res.end(hit.buf);
       return upstream(req, res, t, { image: true, key }, 0);
     }
-    return upstream(req, res, t, { image: false }, 0);
+    return upstream(req, res, t, { image: false, hls: u.searchParams.get('hls') === '1' }, 0);
+  }
+
+  // ---- an M3U channel list: returned as it is, and the hosts it names become reachable
+  function download(t, allowPrivate, redirects = 0) {
+    return new Promise((resolve, reject) => {
+      const ip = bare(t.hostname);
+      if (net.isIP(ip) && isPrivateIp(ip) && !allowPrivate) return reject(Object.assign(new Error('blocked: private network address'), { code: 'EBLOCKED' }));
+      const lib = t.protocol === 'https:' ? https : http;
+      const rq = lib.get(t, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Encoding': 'gzip' }, agent: agentFor(t.protocol, allowPrivate) }, (r) => {
+        if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) {
+          r.resume();
+          let loc;
+          try { loc = new URL(r.headers.location, t); } catch { return reject(new Error('bad redirect')); }
+          if (!/^https?:$/.test(loc.protocol) || redirects >= MAX_REDIRECTS) return reject(new Error('bad redirect'));
+          return resolve(download(loc, allowPrivate, redirects + 1));
+        }
+        if (r.statusCode !== 200) { r.resume(); return resolve({ status: r.statusCode }); }
+        const body = String(r.headers['content-encoding'] || '').toLowerCase() === 'gzip' ? r.pipe(zlib.createGunzip()) : r;
+        const chunks = []; let size = 0;
+        r.on('error', reject);
+        body.on('error', reject);
+        body.on('data', (c) => {
+          size += c.length;
+          if (size > PLAYLIST_MAX) { r.destroy(); resolve({ status: 413 }); } else chunks.push(c);
+        });
+        body.on('end', () => resolve({ status: 200, url: t, text: Buffer.concat(chunks).toString('utf8').replace(/^﻿/, '') }));
+        return undefined;
+      });
+      rq.on('error', reject);
+      rq.setTimeout(20000, () => rq.destroy(new Error('timeout')));
+      return undefined;
+    });
+  }
+  async function openPlaylist(res, t) {
+    // The address was typed or picked by the user, so it may be local. What it lists may be local only if it is.
+    const allowPrivate = await hostIsPrivate(t.hostname);
+    let got;
+    try { got = await download(t, allowPrivate); } catch (e) {
+      return send(res, e.code === 'EBLOCKED' ? 403 : 502, e.code === 'EBLOCKED' ? e.message : 'upstream error: ' + e.message);
+    }
+    if (got.status !== 200) return send(res, got.status, 'playlist unavailable');
+    if (!/^#EXT(M3U|INF)/m.test(got.text)) return send(res, 415, 'not a playlist');
+
+    const hp = t.host.toLowerCase();
+    providers.add(hp);
+    trust(hp, allowPrivate);
+    for (const line of [got.url.href, ...got.text.split(/\r?\n/)]) {
+      if (!line.trim() || line.startsWith('#')) continue;
+      let abs;
+      try { abs = new URL(line.trim(), got.url); } catch { continue; }
+      const host = abs.host.toLowerCase();
+      if (/^https?:$/.test(abs.protocol) && (listed.has(host) || listed.size < LISTED_MAX)) listed.set(host, allowPrivate);
+    }
+    return send(res, 200, got.text, { 'Cache-Control': 'no-store', 'X-Final-Url': encodeURIComponent(got.url.href) });
   }
   const imageHeaders = (type, cache) => ({
     ...BASE_HEADERS, 'Content-Type': type, 'Cache-Control': 'private, max-age=604800', 'X-Cache': cache, 'Content-Security-Policy': "default-src 'none'; sandbox",
@@ -193,7 +255,7 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
 
   function upstream(req, res, t, ctx, redirects) {
     const hp = t.host.toLowerCase();
-    const allowPrivate = trusted.get(hp) === true;
+    const allowPrivate = mayBeLocal(hp);
     const ip = bare(t.hostname);
     if (net.isIP(ip) && isPrivateIp(ip) && !allowPrivate) return send(res, 403, 'blocked: private network address');
 
@@ -211,7 +273,7 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
         try { loc = new URL(r.headers.location, t); } catch { return send(res, 502, 'bad redirect'); }
         if (!/^https?:$/.test(loc.protocol)) return send(res, 502, 'bad redirect');
         // a redirect issued by the provider is trusted (it keeps the provider's local/public status)
-        if (!ctx.image && !trusted.has(loc.host.toLowerCase())) trust(loc.host.toLowerCase(), allowPrivate);
+        if (!ctx.image && !known(loc.host.toLowerCase())) trust(loc.host.toLowerCase(), allowPrivate);
         return upstream(req, res, loc, ctx, redirects + 1);
       }
       respond(req, res, r, t, ctx, allowPrivate, up);
@@ -229,7 +291,9 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
     const type = r.headers['content-type'] || '';
     const gz = String(r.headers['content-encoding'] || '').toLowerCase() === 'gzip';
     const clientGzip = /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
-    const isM3U = !ctx.image && (/mpegurl/i.test(type) || /\.m3u8?$/i.test(t.pathname));
+    const isM3U = !ctx.image && (ctx.hls || /mpegurl/i.test(type) || /\.m3u8?$/i.test(t.pathname));
+    // an error page is not a playlist: pass the failure on, so the player can say so
+    if (isM3U && r.statusCode !== 200) { r.resume(); return send(res, r.statusCode, 'playlist unavailable'); }
 
     if (ctx.image) {
       const okType = /^image\//i.test(type) || (/octet-stream/i.test(type) && /\.(jpe?g|png|gif|webp|avif|bmp|ico)$/i.test(t.pathname));
@@ -252,14 +316,24 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
     body.on('error', () => res.destroy());
 
     if (isM3U) {
-      const chunks = [];
-      body.on('data', (c) => chunks.push(c));
+      const chunks = []; let size = 0;
+      // Anything that isn't a playlist (a raw video stream never ends) is dropped as soon as that shows.
+      const refuse = () => { r.destroy(); send(res, 502, 'not a playlist'); };
+      body.on('data', (c) => {
+        if (res.writableEnded) return;
+        size += c.length;
+        chunks.push(c);
+        const head = size < 64 ? '' : chunks[0].toString('utf8', 0, 64);
+        if (size > HLS_MAX || (head && !/^﻿?\s*#EXT/.test(head))) refuse();
+      });
       body.on('end', () => {
+        if (res.writableEnded) return;
         const text = Buffer.concat(chunks).toString('utf8');
+        if (!/^﻿?\s*#EXT/.test(text)) { refuse(); return; }
         const wrap = (x) => {
           const abs = new URL(x, t);
           // hosts named by the provider's own playlist are trusted (they keep the provider's local/public status)
-          if (/^https?:$/.test(abs.protocol) && !trusted.has(abs.host.toLowerCase())) trust(abs.host.toLowerCase(), allowPrivate);
+          if (/^https?:$/.test(abs.protocol) && !known(abs.host.toLowerCase())) trust(abs.host.toLowerCase(), allowPrivate);
           return '/p?u=' + encodeURIComponent(abs.href);
         };
         const out = text.split(/\r?\n/).map((l) => {
@@ -284,8 +358,10 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
   // ---- is the app's window still open? Each open page holds one of these connections.
   let openPages = 0;
   let idleTimer;
+  let everOpened = false;
   function alive(res) {
     if (!onIdle) return send(res, 204);
+    everOpened = true;
     openPages += 1;
     clearTimeout(idleTimer);
     res.writeHead(200, { ...BASE_HEADERS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
@@ -317,7 +393,7 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
     return fs.readFile(f, done);
   }
 
-  return http.createServer((req, res) => {
+  const server = http.createServer((req, res) => {
     const why = rejectReason(req);
     if (why) return send(res, why === 'method not allowed' ? 405 : 403, 'Forbidden: ' + why);
     const u = new URL(req.url, 'http://localhost');
@@ -327,6 +403,9 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
     }
     return serveStatic(req, res, u);
   });
+  // with no console window, a server whose player never opened would otherwise stay running unseen
+  if (onIdle) server.once('listening', () => setTimeout(() => { if (!everOpened) onIdle(); }, firstPageWait).unref());
+  return server;
 }
 
 // When this program opens the window itself, closing that window also quits it.

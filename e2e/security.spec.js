@@ -120,10 +120,10 @@ test.describe('removing items from history', () => {
   test('Live TV: remove a channel from "Recently watched"', async ({ page }) => {
     await nav(page, 'Live TV');
     await page.locator('.card').filter({ hasText: 'News 24' }).click();
-    await page.locator('.card').filter({ hasText: 'Late Night' }).click();
+    await page.locator('.card').filter({ hasText: 'Cricket HD' }).click();
     await page.locator('.catlist div').filter({ hasText: 'Recently watched' }).click();
-    await expect(titles(page)).toHaveText(['Late Night', 'News 24']);
-    await page.getByLabel('Remove Late Night from history').click();
+    await expect(titles(page)).toHaveText(['Cricket HD', 'News 24']);
+    await page.getByLabel('Remove Cricket HD from history').click();
     await expect(titles(page)).toHaveText(['News 24']);
     await page.reload();
     await nav(page, 'Live TV');

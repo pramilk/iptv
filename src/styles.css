@@ -17,6 +17,8 @@ button:disabled{opacity:.6;cursor:wait}
 .login{width:min(380px,100%);background:var(--p);border:1px solid var(--b);border-radius:14px;padding:28px;display:flex;flex-direction:column;gap:14px}
 .login h1{margin:0}.login p{margin:0}.login label{display:flex;flex-direction:column;gap:6px;color:var(--m);font-size:12px}
 .login label.check{flex-direction:row;align-items:center;cursor:pointer}
+.login select{background:var(--p);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:9px 12px;font:inherit}
+.login-modes{display:flex;gap:6px}.login-modes button{flex:1}
 .error{background:#4a1d22;color:#ff9aa5;padding:8px 10px;border-radius:8px}
 
 .app{height:100%;display:flex;flex-direction:column}

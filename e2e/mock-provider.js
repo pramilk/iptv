@@ -79,6 +79,10 @@ const server = http.createServer((req, res) => {
     if (action === 'get_short_epg') return send(epg(q.get('stream_id')));
     return send(data[action] || []);
   }
+  if (u.pathname === '/list.m3u') {
+    res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl' });
+    return res.end('#EXTM3U\n#EXTINF:-1 group-title="News",Playlist News\nlive/p1.m3u8\n#EXTINF:-1 group-title="Sports",Playlist Sports\nlive/p2.m3u8\n');
+  }
   // media endpoints: a tiny valid-looking playlist; playback itself isn't asserted
   if (u.pathname.endsWith('.m3u8')) { res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' }); return res.end('#EXTM3U\n#EXT-X-ENDLIST\n'); }
   res.writeHead(404); res.end();

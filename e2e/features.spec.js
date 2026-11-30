@@ -70,12 +70,12 @@ test.describe('live TV', () => {
   test('"Most watched" and "Recently watched" appear after watching', async ({ page }) => {
     await expect(page.locator('.catlist div').filter({ hasText: 'Most watched' })).toHaveCount(0);
     await page.locator('.card').filter({ hasText: 'News 24' }).click();
-    await page.locator('.card').filter({ hasText: 'Late Night' }).click();
-    await page.locator('.card').filter({ hasText: 'Late Night' }).click();
+    await page.locator('.card').filter({ hasText: 'Cricket HD' }).click();
+    await page.locator('.card').filter({ hasText: 'Cricket HD' }).click();
     await page.locator('.catlist div').filter({ hasText: 'Most watched' }).click();
-    await expect(titles(page)).toHaveText(['Late Night', 'News 24']);
+    await expect(titles(page)).toHaveText(['Cricket HD', 'News 24']);
     await page.locator('.catlist div').filter({ hasText: 'Recently watched' }).click();
-    await expect(titles(page).first()).toHaveText('Late Night');
+    await expect(titles(page).first()).toHaveText('Cricket HD');
   });
 });
 

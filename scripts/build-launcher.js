@@ -30,7 +30,7 @@ function buildLauncher(outDir = path.join(lib.root, 'build', 'launcher')) {
   if (!fs.existsSync(csc)) throw new Error(`The Windows C# compiler was not found at ${csc}`);
   const exe = path.join(outDir, 'IPTV-Player.exe');
   execFileSync(csc, [
-    '/nologo', '/target:exe', '/optimize+', '/platform:anycpu', `/out:${exe}`, `/win32icon:${path.join(outDir, 'icon.ico')}`,
+    '/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', `/out:${exe}`, `/win32icon:${path.join(outDir, 'icon.ico')}`,
     '/r:System.Core.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', '/r:System.Web.Extensions.dll',
     path.join(outDir, 'Launcher.cs'),
   ], { stdio: 'inherit' });

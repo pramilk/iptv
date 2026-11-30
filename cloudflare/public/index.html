@@ -92,7 +92,7 @@
           <li><strong>Password</strong></li>
         </ul>
         <img class="login-shot" src="/shots/login.jpg" width="460" height="470" loading="lazy" alt="The IPTV Player sign-in screen with three boxes: Server URL, Username and Password, and a Connect button">
-        <p class="small muted"><strong>M3U playlist links or files are not supported.</strong> If your provider only gave you an M3U link, it often contains the same three details: look for <code>username=</code> and <code>password=</code> in the link, and use the part before <code>/get.php</code> as the server URL. Or ask your provider for their "Xtream Codes" login.</p>
+        <p class="small muted"><strong>Only have an M3U link?</strong> Choose "M3U playlist" on the sign-in screen. Channels from a playlist appear under Live TV, without a TV guide. Playlist files on your computer are not supported.</p>
       </div>
 
       <details class="verify">
@@ -141,7 +141,7 @@
       <h2>How to install</h2>
       <ol>
         <li><strong>Download</strong> <code>IPTV-Player.msi</code> using the first button above.</li>
-        <li><strong>Double-click it</strong> and follow the setup steps, where you can choose the shortcuts. Then open IPTV Player. (With the .exe or .zip there is no setup: just double-click <code>IPTV-Player.exe</code>.) The first time, it downloads what it needs (about 37 MB, once) and checks it is genuine. Then a window opens and the player opens in its own window. Closing the player window quits the program.</li>
+        <li><strong>Double-click it</strong> and follow the setup steps, where you can choose the shortcuts. Then open IPTV Player. (With the .exe or .zip there is no setup: just double-click <code>IPTV-Player.exe</code>.) The first time, it downloads what it needs (about 37 MB, once) and checks it is genuine. A small window shows the progress, then the player opens in its own window. Closing the player window quits the program.</li>
         <li><strong>Sign in</strong> with the Xtream Codes server URL, username and password from your IPTV provider (see "What you need to sign in" above).</li>
       </ol>
       <div class="note">
@@ -181,8 +181,8 @@
 
     <section id="faq" class="faq">
       <h2>Questions</h2>
-      <details><summary>What kind of login does it need? Does it work with M3U playlists?</summary><p>It needs an <strong>Xtream Codes</strong> login: a server URL, a username and a password. M3U playlist links and files are not supported. Most providers that sell M3U links also offer the Xtream Codes details, so ask yours.</p></details>
-      <details><summary>Does it include channels or playlists?</summary><p>No. IPTV Player is only a player. It contains no channels, playlists or provider, and it is not affiliated with any IPTV service. You sign in with your own subscription and are responsible for having the right to view what you watch.</p></details>
+      <details><summary>What kind of login does it need? Does it work with M3U playlists?</summary><p>An <strong>Xtream Codes</strong> login (server URL, username and password) gives you everything. M3U playlist links also work, for live channels only and without a TV guide. Playlist files are not supported.</p></details>
+      <details><summary>Does it include channels or playlists?</summary><p>IPTV Player is only a player. It hosts no channels, includes no provider and is not affiliated with any IPTV service. The sign-in screen offers links to free public playlists maintained by others. You are responsible for having the right to view what you watch.</p></details>
       <details><summary>Where is my password stored?</summary><p>Only on your own computer, encrypted. It is sent only to your own IPTV provider, through the small local server built into the program.</p></details>
       <details><summary>Does it collect any data?</summary><p>No accounts, analytics or telemetry. On start-up the starter asks this website for the latest version (so Cloudflare sees your IP address), and the first time it downloads Node.js from nodejs.org. The optional recommendations feature uses your own free TMDB key and sends the titles you open to TMDB. Trailers play from YouTube when you choose to watch them. This website is served by Cloudflare and the downloads come from GitHub; both keep ordinary server logs.</p></details>
       <details><summary>How do I quit?</summary><p>Close the player window. The program stops by itself a few seconds later.</p></details>

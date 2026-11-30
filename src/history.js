@@ -1,5 +1,24 @@
 // Watch history helpers (all data lives in localStorage; nothing is sent anywhere).
-import { itemId } from './api.js';
+import { itemId, load, save } from './api.js';
+
+// Whether each title played the last time it was tried, so nobody has to remember which channels work.
+// Stored per profile as { key: { ok, at, okAt } }, newest 500.
+const TRIED_MAX = 500;
+export const lastAttempt = (key) => load('iptv.tried', {})[key] || null;
+export function noteAttempt(key, ok, at = Date.now()) {
+  const all = load('iptv.tried', {});
+  const okAt = ok ? at : all[key]?.okAt;
+  delete all[key]; // re-added at the end, so the oldest are the first to go
+  all[key] = { ok, at, ...(okAt ? { okAt } : {}) };
+  Object.keys(all).slice(0, -TRIED_MAX).forEach((k) => delete all[k]);
+  save('iptv.tried', all);
+}
+export function attemptNote(rec) {
+  const day = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (!rec) return 'You haven’t tried this one before.';
+  if (rec.ok) return `It played the last time you tried (${day(rec.at)}).`;
+  return rec.okAt ? `It didn’t play last time either. It last played on ${day(rec.okAt)}.` : 'It didn’t play last time either.';
+}
 
 // 0..1 progress for a resume key. If the duration is unknown, show a small sliver.
 export function progressOf(key, pos = {}, dur = {}) {

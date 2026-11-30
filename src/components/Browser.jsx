@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { itemId, liveUrl, vodUrl, load, save, remove } from '../api.js';
+import { itemId, liveUrl, vodUrl, isPlaylist, load, save, remove } from '../api.js';
 import Browse from './Browse.jsx';
 import { bumpPlays } from '../history.js';
 import { matchLang, tagLang, CAM_CAT, CAM_TITLE } from '../languages.js';
@@ -79,13 +79,23 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
   const [lastChannel, setChannel] = useState(() => load('iptv.last', null));
   // don't resume a remembered channel that parental controls now hide
   const channel = useMemo(
-    () => (lastChannel && (content === 'all' || data.live?.items.some((c) => c.stream_id === lastChannel.stream_id)) ? lastChannel : null),
+    // (nor one that has left the playlist: there is no address to play)
+    () => (lastChannel && (!isPlaylist() || liveUrl(lastChannel))
+      // (or that belongs to the other kind of source, once this one's list is here)
+      && ((content === 'all' && !data.live) || data.live?.items.some((c) => c.stream_id === lastChannel.stream_id)) ? lastChannel : null),
     [lastChannel, content, data.live]);
   const sentinel = useRef(null);
   const [recentLive, setRecentLive] = useState(() => load('iptv.recentlive', []));
-  const recentIds = useMemo(() => new Set(recentLive.map((c) => c.stream_id)), [recentLive]);
+  // Adult channels never appear in "Recently watched" / "Most watched" (nor reopen by themselves):
+  // only a favourite, which the viewer chooses, keeps one to hand. Judged by channel and category name.
+  const adultCats = useMemo(
+    () => new Set((rawData.live?.cats || []).filter((c) => isMatureText(c.category_name)).map((c) => String(c.category_id))),
+    [rawData.live]);
+  const isAdult = (x) => adultCats.has(String(x.category_id)) || (x._mature ?? isMatureText(x.name));
+  // (filtered here too, for anything remembered before this rule)
+  const recentIds = useMemo(() => new Set(recentLive.filter((c) => !isAdult(c)).map((c) => c.stream_id)), [recentLive, adultCats]);
   const [plays, setPlays] = useState(() => load('iptv.plays', {}));
-  const livePlays = (x) => plays[itemId('live', x)] || 0;
+  const livePlays = (x) => (isAdult(x) ? 0 : plays[itemId('live', x)] || 0);
 
   useEffect(() => { const t = setTimeout(() => setDq(q.toLowerCase()), 200); return () => clearTimeout(t); }, [q]);
   useEffect(() => setLimit(PAGE), [cat, dq]);
@@ -211,7 +221,9 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
   const visible = filtered.slice(0, limit);
 
   const pickLive = (x) => {
-    setChannel(x); save('iptv.last', x);
+    setChannel(x);
+    if (isAdult(x)) return; // not remembered
+    save('iptv.last', x);
     const n = [x, ...recentLive.filter((c) => c.stream_id !== x.stream_id)].slice(0, 15);
     setRecentLive(n); save('iptv.recentlive', n);
     const p = bumpPlays(load('iptv.plays', {}), itemId('live', x)); // read fresh: movies write this key too
@@ -244,7 +256,7 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
   const closePlayer = () => { setPlaying(null); setPip(false); setRev((r) => r + 1); };
   const clearHistory = () => {
     setRecent([]); setRecentLive([]); setPlays({});
-    ['iptv.recent', 'iptv.pos', 'iptv.dur', 'iptv.plays', 'iptv.recentlive'].forEach((k) => remove(k));
+    ['iptv.recent', 'iptv.pos', 'iptv.dur', 'iptv.plays', 'iptv.recentlive', 'iptv.tried'].forEach((k) => remove(k));
     setRev((r) => r + 1);
   };
   const [upNext, setUpNext] = useState(false);
@@ -297,7 +309,10 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
             <button className="ghost" onClick={closePlayer}>✕ Close</button>
           </div>
           <div className="stage-wrap">
-            <Player url={playing.url} title={playing.title} startAt={playing.startAt} onProgress={onProgress(playing.key)} onEnded={() => playing.next && setUpNext(true)} onPip={setPip} />
+            <Player url={playing.url} title={playing.title} startAt={playing.startAt} historyKey={playing.key}
+              listed={!!playing.rec && !!favs[itemId(playing.rec.type, playing.rec.x)]}
+              onToggleList={playing.rec && (() => toggleFav(playing.rec.type, playing.rec.x))}
+onProgress={onProgress(playing.key)} onEnded={() => playing.next && setUpNext(true)} onPip={setPip} />
             {upNext && playing.next && <UpNext key={playing.next.key} title={playing.next.title} onPlay={playNext} onCancel={() => setUpNext(false)} />}
           </div>
         </div>
@@ -370,7 +385,7 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
               <>
                 {(!dq || liveCounts.fav > 0 || cat === '__fav') && <div className={cat === '__fav' ? 'on' : ''} onClick={() => setCat('__fav')}><span>★ Favourite channels</span><em>{liveCounts.fav}</em></div>}
                 {liveCounts.most > 0 && <div className={cat === '__most' ? 'on' : ''} onClick={() => setCat('__most')}><span>🔥 Most watched</span><em>{liveCounts.most}</em></div>}
-                {(dq ? liveCounts.recent > 0 : recentLive.length > 0) && <div className={cat === '__recent' ? 'on' : ''} onClick={() => setCat('__recent')}><span>⏱ Recently watched</span><em>{dq ? liveCounts.recent : recentLive.length}</em></div>}
+                {liveCounts.recent > 0 && <div className={cat === '__recent' ? 'on' : ''} onClick={() => setCat('__recent')}><span>⏱ Recently watched</span><em>{liveCounts.recent}</em></div>}
               </>
             )}
             {cats.filter((c) => !dq || counts[c.category_id] > 0 || cat == c.category_id).map((c) => (
@@ -404,7 +419,8 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
         <section className="stage">
           {channel ? (
             <>
-              <Player url={liveUrl(channel)} title={channel.name} live onNext={() => zap(1)} onPrev={() => zap(-1)} />
+              <Player url={liveUrl(channel)} title={channel.name} live onNext={() => zap(1)} onPrev={() => zap(-1)}
+                historyKey={itemId('live', channel)} listed={!!favs[itemId('live', channel)]} onToggleList={() => toggleFav('live', channel)} />
               <div className="now">
                 <b>{channel.name}</b>
                 <NowNext key={channel.stream_id} channel={channel} />

@@ -1,8 +1,8 @@
 # IPTV Player
 
 A streaming-style player for **your own** Xtream Codes IPTV subscription: live TV with a TV guide, movies, series,
-favourites, watch history, profiles and parental controls. It is only a player. It contains no channels, playlists
-or providers, and you sign in with your own server, username and password.
+favourites, watch history, profiles and parental controls. It also opens M3U playlists as Live TV. It is only a
+player and hosts no channels of its own.
 
 ## Download (Windows)
 
@@ -17,8 +17,27 @@ Get the newest version from [Releases](https://github.com/pramilk/iptv/releases/
 All three contain the same small starter. On first run it downloads the app and Node.js, and afterwards it keeps the
 app up to date. The files are not code-signed yet, so Windows may warn you: choose **More info**, then **Run anyway**.
 
-The player opens in its own window. Closing that window quits the program. Sign in with your server URL, username
-and password; untick **Remember me** if the login should not be saved.
+The player opens in its own window, with no console window behind it (one appears only during the first-time download,
+or to show an error). Closing the player window quits the program. Sign in with your server URL, username
+and password, or open an M3U playlist; untick **Remember me** if the login should not be saved.
+
+When something fails to play, or is slow to start, the player says whether it played the last time you tried and lets
+you add it to or remove it from **My List**.
+
+Adult channels (recognised by their channel or category name) are never added to **Recently watched** or **Most
+watched**. They stay to hand only if you favourite them.
+
+## M3U playlists
+
+Choose **M3U playlist** on the sign-in screen, then enter a playlist address or pick one of the free public lists
+([iptv-org](https://github.com/iptv-org/iptv), [Free-TV](https://github.com/Free-TV/IPTV)). Others maintain those
+lists: many channels are offline or region-locked, and you are responsible for having the right to watch them.
+**Switch source** in the top bar moves between a playlist and an Xtream login without signing out.
+
+- Everything in a playlist appears under Live TV. There are no Movies or Series pages and no TV guide.
+- Channels must be HLS streams. Raw MPEG-TS, RTMP and links to video websites do not play.
+- Playlist files on your computer cannot be opened, only web addresses.
+- A link of the form `.../get.php?username=...&password=...` is signed in as an Xtream Codes login.
 
 ## Run from source
 
@@ -81,8 +100,9 @@ deploy the Cloudflare and GitHub CLIs signed in, with everything committed and p
 The local server is hardened because it is a proxy:
 
 - Only the app's own page can use it (Host / Origin / Fetch-Metadata checks, no CORS headers).
-- It only connects to the provider you signed in with, to hosts that provider's redirects and playlists name, and, for
-  poster images only, to public hosts. Addresses on your local network are refused unless your provider is local.
+- It only connects to the provider or playlist you signed in with, to hosts that its redirects and playlists name,
+  and, for poster images only, to public hosts. Addresses on your local network are refused unless the provider or
+  playlist itself is on it.
 - A strict Content-Security-Policy is sent with the app.
 - The saved login is stored encrypted (AES-GCM, non-extractable key in IndexedDB). Untick "Remember me" to keep only the server address.
 

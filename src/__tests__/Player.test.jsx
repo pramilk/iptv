@@ -36,6 +36,22 @@ describe('Player — video library loads on demand', () => {
     expect(created[0].attachMedia).toHaveBeenCalledWith(video());
   });
 
+  it('treats a live address without an extension as HLS and tells the server so', async () => {
+    render(<Player url="http://x/channel/9" title="News" live />);
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0].loadSource).toHaveBeenCalledWith('/p?hls=1&u=' + encodeURIComponent('http://x/channel/9'));
+  });
+
+  it('shows Retry when the channel list will not load, and resumes a running stream', async () => {
+    render(<Player url="http://x/a.m3u8" title="t" live />);
+    await waitFor(() => expect(created).toHaveLength(1));
+    const onError = created[0].on.mock.calls.find((c) => c[0] === 'error')[1];
+    act(() => onError('error', { fatal: true, type: 'network', details: 'fragLoadError' }));
+    expect(created[0].startLoad).toHaveBeenCalledTimes(1);
+    act(() => onError('error', { fatal: true, type: 'network', details: 'manifestLoadError' }));
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
   it('destroys the hls instance on unmount', async () => {
     const { unmount } = render(<Player url="http://x/a.m3u8" title="t" live />);
     await waitFor(() => expect(created).toHaveLength(1));

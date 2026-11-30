@@ -6,6 +6,7 @@
 //    signed with the developer's private key (checked with the public key built into this program), the download
 //    matches its signed SHA-256 and size, and the version is newer. Anything else is ignored.
 //  * Nothing needs administrator rights; everything stays in the user's own folder.
+//  * No console window on a normal start. One is opened only for a first-time download or an error.
 //
 // Written for the C# 5 compiler that ships with Windows, so it needs nothing installed to build.
 using System;
@@ -15,6 +16,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -47,12 +49,39 @@ static class Program
         return string.IsNullOrEmpty(v) ? null : v;
     }
 
+    // ------------------------------------------------------------------ the console window
+    [DllImport("kernel32.dll")] static extern bool AllocConsole();
+    [DllImport("kernel32.dll")] static extern bool FreeConsole();
+    [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int which);
+
+    static bool noOutput; // true when nothing is capturing what we print (the usual double-click)
+    static bool opened;
+
+    static void ShowConsole()
+    {
+        if (!noOutput || opened || !AllocConsole()) return;
+        opened = true;
+        Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+        Console.SetError(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true });
+        try { Console.Title = "IPTV Player"; } catch { }
+        Console.WriteLine("IPTV Player");
+    }
+
+    static void HideConsole()
+    {
+        if (!opened) return;
+        FreeConsole();
+        opened = false;
+    }
+
     static int Main(string[] args)
     {
-        try { Console.Title = "IPTV Player"; } catch { }
+        IntPtr stdout = GetStdHandle(-11);
+        noOutput = stdout == IntPtr.Zero || stdout == new IntPtr(-1);
         try { return Run(); }
         catch (Exception e)
         {
+            ShowConsole();
             Console.Error.WriteLine();
             Console.Error.WriteLine("IPTV Player could not start: " + e.Message);
             Pause();
@@ -153,6 +182,7 @@ static class Program
             throw new UpdateRejected("the update information is not valid");
         if (current != null && Compare(version, current) <= 0) return null; // up to date, and never go backwards
 
+        if (current == null) ShowConsole(); // a first install takes a while: show that something is happening
         Console.WriteLine(current == null ? "Installing IPTV Player " + version + "..." : "Updating IPTV Player to " + version + "...");
         string tmp = Path.Combine(home, "download-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
@@ -218,7 +248,8 @@ static class Program
         string exe = Path.Combine(dir, "node.exe");
         if (File.Exists(exe)) return exe;
 
-        Console.WriteLine("Setting up Node.js " + NodeVersion + " (one time, about 36 MB)...");
+        ShowConsole();
+        Console.WriteLine("Setting up Node.js" + NodeVersion + " (one time, about 36 MB)...");
         string tmp = Path.Combine(home, "download-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
         try
@@ -247,15 +278,37 @@ static class Program
     {
         ProcessStartInfo psi = new ProcessStartInfo(node, "\"" + Path.Combine(appDir, "server.js") + "\"");
         psi.WorkingDirectory = appDir;
-        psi.UseShellExecute = false;           // shares this window, so closing it stops the app too
+        psi.UseShellExecute = false;
         psi.EnvironmentVariables["IPTV_OPEN_BROWSER"] = "1";
         Console.WriteLine("Starting...");
+        HideConsole(); // the player has its own window; closing that one quits
+        Queue<string> errors = new Queue<string>(); // kept to explain a failed start
+        if (noOutput)
+        {
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardInput = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+        }
         Stopwatch sw = Stopwatch.StartNew();
         using (Process p = Process.Start(psi))
         {
+            if (noOutput)
+            {
+                p.OutputDataReceived += delegate { };
+                p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs d)
+                {
+                    if (d.Data == null) return;
+                    lock (errors) { errors.Enqueue(d.Data); if (errors.Count > 10) errors.Dequeue(); }
+                };
+                p.BeginOutputReadLine();
+                p.BeginErrorReadLine();
+            }
             p.WaitForExit();
             if (p.ExitCode != 0 && sw.Elapsed.TotalSeconds < 15)
             {
+                ShowConsole();
+                lock (errors) foreach (string line in errors) Console.Error.WriteLine(line);
                 Console.Error.WriteLine("IPTV Player stopped unexpectedly (code " + p.ExitCode + ").");
                 Pause();
             }

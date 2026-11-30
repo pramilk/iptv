@@ -6,10 +6,11 @@ import Browser from './components/Browser.jsx';
 import Settings from './components/Settings.jsx';
 import Profiles from './components/Profiles.jsx';
 import PinDialog from './components/PinDialog.jsx';
-import { saveCfg, loadCfg, clearCfg, saveHost, loadHost, forgetLogin, signedOut } from './secure.js';
+import { saveCfg, loadCfg, loadSources, clearCfg, saveHost, loadHost, forgetLogin, signedOut } from './secure.js';
 import { getKey } from './tmdb.js';
 
 const TABS = [['home', 'Home'], ['vod', 'Movies'], ['series', 'Series'], ['live', 'Live TV'], ['fav', 'My List']];
+const PLAYLIST_TABS = TABS.filter(([k]) => k === 'live' || k === 'fav'); // a playlist is all channels
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -19,6 +20,8 @@ export default function App() {
   const [err, setErr] = useState('');
   const [ready, setReady] = useState(false);
   const [savedCfg, setSavedCfg] = useState(null); // prefill for the login form
+  const [sources, setSources] = useState({}); // the remembered login of each kind, for the same form
+  const [switching, setSwitching] = useState(false); // signed in, and choosing another source
   const [tmdbKey, setTmdbKey] = useState(() => getKey());
   const [showSettings, setShowSettings] = useState(false);
   const [flt, setFltState] = useState(() => ({ ...DEFAULT_FILTERS, ...load('iptv.filters', {}) }));
@@ -53,7 +56,7 @@ export default function App() {
   };
 
   // ---- profiles: separate favourites / history / filters / PIN per person ----
-  const PROFILE_DATA = ['favs', 'recent', 'pos', 'dur', 'plays', 'last', 'recentlive', 'filters', 'pin', 'livegroups'];
+  const PROFILE_DATA = ['favs', 'recent', 'pos', 'dur', 'plays', 'last', 'recentlive', 'filters', 'pin', 'livegroups', 'tried'];
   const [profiles, setProfiles] = useState(() => load('iptv.profiles', [{ id: 'main', name: 'Main' }]));
   const [profile, setProfileState] = useState(() => getProfile());
   const enterProfile = (id) => {
@@ -62,7 +65,7 @@ export default function App() {
     setFavs(load('iptv.favs', {}));
     setFltState({ ...DEFAULT_FILTERS, ...load('iptv.filters', {}) });
     setPinState(load('iptv.pin', null));
-    setTab('home');
+    setTab(session?.cfg.type === 'm3u' ? 'live' : 'home');
   };
   // A kids profile with a PIN is free to enter and locked on the way out; other profiles with a PIN are locked
   // on the way in. Anything that would leave the current profile has to pass leaveKids() first.
@@ -123,31 +126,46 @@ export default function App() {
   const toggleFs = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
 
   const connect = useCallback(async (cfg, remember = !forgetLogin.get()) => {
-    setCfg(cfg);
-    const r = await api('');
-    if (!r.user_info || r.user_info.auth != 1) throw new Error('Login rejected — check username, password and account status.');
+    const restore = setCfg(cfg);
+    let r;
+    try {
+      r = await api('');
+      if (!r.user_info || r.user_info.auth != 1) throw new Error('Login rejected — check username, password and account status.');
+    } catch (e) {
+      restore(); // a session we were switching away from carries on
+      throw e;
+    }
+    clearMem(); setData({}); setErr(''); // nothing from a previous source is shown for this one
     forgetLogin.set(!remember);
     signedOut.set(false);
     if (remember) await saveCfg(cfg); else clearCfg(); // stored encrypted
-    await saveHost(cfg.host);
-    setSavedCfg(remember ? cfg : { host: cfg.host }); // what the form shows after Logout
+    if (cfg.host) await saveHost(cfg.host);
+    // what the form shows after Logout (a playlist address may hold a token, so it is not kept unless asked)
+    setSavedCfg(remember ? cfg : cfg.type === 'm3u' ? { type: 'm3u' } : { host: cfg.host });
+    setSources(await loadSources());
+    setTab(cfg.type === 'm3u' ? 'live' : 'home');
     setSession({ cfg, info: r.user_info });
+    setSwitching(false);
   }, []);
 
   useEffect(() => {
     (async () => {
       const saved = await loadCfg();
       setSavedCfg(saved || { host: await loadHost() });
+      setSources(await loadSources());
       if (saved && !signedOut.get()) await connect(saved).catch(() => {});
     })().finally(() => setReady(true));
   }, [connect]);
 
   // preload every section so tab switching and Favorites are instant
   useEffect(() => {
-    if (!session) return;
+    if (!session) return undefined;
+    let stale = false; // signed out or switched before the lists arrived
+    const show = (t) => (d) => { if (!stale) setData((p) => ({ ...p, [t]: d })); };
     ['live', 'vod', 'series'].forEach((t) =>
       // shows the cached catalogue instantly; a fresher copy swaps in when the background refresh finishes
-      loadSection(t, (fresh) => setData((p) => ({ ...p, [t]: fresh }))).then((d) => setData((p) => ({ ...p, [t]: d }))).catch((e) => setErr(`Failed to load ${t}: ${e.message}`)));
+      loadSection(t, show(t)).then(show(t)).catch((e) => { if (!stale) setErr(`Failed to load ${t}: ${e.message}`); }));
+    return () => { stale = true; };
   }, [session]);
 
   const toggleFav = (type, x) => {
@@ -158,25 +176,37 @@ export default function App() {
   const forget = () => { forgetLogin.set(true); clearCfg(); };
   // a remembered login stays filled in on the sign-in screen, but is not used until Connect is pressed
   const logout = () => { signedOut.set(true); clearMem(); setSession(null); setData({}); };
+  // Choosing another source keeps this one signed in until the new one connects (or Cancel is pressed).
+  const switchSource = async () => {
+    if (kidsLock && !(await verifyPin(kidsLock, 'Switch source', `Enter the PIN for ${me.name}`))) return;
+    setSources(await loadSources());
+    setSwitching(true);
+  };
   const refreshCatalogue = async () => {
     await clearCatalogue(); setData({});
     ['live', 'vod', 'series'].forEach((t) => loadSection(t, (f) => setData((p) => ({ ...p, [t]: f }))).then((d) => setData((p) => ({ ...p, [t]: d }))).catch((e) => setErr(`Failed to load ${t}: ${e.message}`)));
   };
 
   if (!ready) return null;
-  if (!session) return <Login onConnect={connect} onForget={forget} initial={savedCfg} initialRemember={!forgetLogin.get()} />;
+  if (!session || switching) {
+    // switching offers the other kind first; the form keeps both filled in
+    const kind = switching ? (session.cfg.type === 'm3u' ? 'xtream' : 'm3u') : savedCfg?.type || 'xtream';
+    const initial = { ...sources.xtream, ...sources.m3u, ...(switching ? {} : savedCfg), type: kind };
+    return <Login onConnect={connect} onForget={forget} onCancel={switching ? () => setSwitching(false) : undefined} initial={initial} initialRemember={!forgetLogin.get()} />;
+  }
 
   const exp = session.info.exp_date ? new Date(session.info.exp_date * 1000).toLocaleDateString() : null;
   return (
     <div className="app">
       <header className="top">
         <div className="logo">IPTV</div>
-        <nav>{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</nav>
+        <nav>{(session.cfg.type === 'm3u' ? PLAYLIST_TABS : TABS).map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</nav>
         <div className="grow" />
         {exp && <span className="muted small">Expires {exp}</span>}
         <button className="ghost" onClick={toggleFs} title={isFs ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">{isFs ? '🗗' : '⛶'}</button>
         <Profiles profiles={profiles} current={profile} onSwitch={switchProfile} onAdd={addProfile} onDelete={deleteProfile} />
         <button className="ghost" onClick={() => setShowSettings(true)} title="Settings" aria-label="Settings">⚙</button>
+        <button className="ghost" onClick={switchSource} title="Change between an Xtream login and an M3U playlist">⇄ Switch source</button>
         <button className="ghost" onClick={logout}>Logout</button>
       </header>
       {err && <div className="banner">{err}</div>}

@@ -13,7 +13,7 @@ const { execFileSync } = require('child_process');
 const lib = require('../../scripts/release-lib');
 const { buildRelease } = require('../../scripts/release');
 
-const exe = path.join(lib.root, 'build', 'release', 'IPTV-Player.exe');
+const exe = process.env.IPTV_TEST_EXE || path.join(lib.root, 'build', 'release', 'IPTV-Player.exe');
 const realKey = () => lib.loadKey();
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

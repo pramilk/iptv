@@ -50,29 +50,50 @@ export async function decryptJson(p) {
   return JSON.parse(new TextDecoder().decode(plain));
 }
 
+// The last login used is kept under LS_KEY, and one of each kind beside it, so switching between an
+// Xtream login and a playlist doesn't mean typing either again.
+const kindKey = (kind) => `${LS_KEY}.${kind}`;
+const KINDS = ['xtream', 'm3u'];
+
 export async function saveCfg(cfg) {
+  let text = JSON.stringify(cfg);
   try {
-    if (canEncrypt()) { localStorage.setItem(LS_KEY, JSON.stringify(await encryptJson(cfg))); return; }
-  } catch { /* fall back below */ }
-  try { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); } catch { /* ignore */ }
+    if (canEncrypt()) text = JSON.stringify(await encryptJson(cfg));
+  } catch { /* store it as it is */ }
+  try {
+    localStorage.setItem(LS_KEY, text);
+    localStorage.setItem(kindKey(cfg.type === 'm3u' ? 'm3u' : 'xtream'), text);
+  } catch { /* ignore */ }
 }
 
-// → { host, user, pass } or null. Plain-text logins saved by older versions are upgraded on first read.
-export async function loadCfg() {
+// → { host, user, pass }, { type: 'm3u', url } or null. Plain-text logins saved by older versions are upgraded on first read.
+export async function loadCfg(key = LS_KEY) {
   let raw;
-  try { raw = JSON.parse(localStorage.getItem(LS_KEY)); } catch { return null; }
+  try { raw = JSON.parse(localStorage.getItem(key)); } catch { return null; }
   if (!raw) return null;
   if (raw.v === 2 && raw.data) {
     try { return await decryptJson(raw); } catch { return null; } // key lost or data tampered with: ask to log in again
   }
-  if (raw.host && raw.user) {
-    if (canEncrypt()) await saveCfg(raw);
+  if ((raw.host && raw.user) || (raw.type === 'm3u' && raw.url)) {
+    if (key === LS_KEY && canEncrypt()) await saveCfg(raw);
     return raw;
   }
   return null;
 }
 
-export const clearCfg = () => { try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ } };
+// → { xtream, m3u }, each the remembered login of that kind or null
+export async function loadSources() {
+  const last = await loadCfg(); // also covers a login saved before there was one per kind
+  const [xtream, m3u] = await Promise.all(KINDS.map((k) => loadCfg(kindKey(k))));
+  return {
+    xtream: xtream || (last && last.type !== 'm3u' ? last : null),
+    m3u: m3u || (last?.type === 'm3u' ? last : null),
+  };
+}
+
+export const clearCfg = () => {
+  try { [LS_KEY, ...KINDS.map(kindKey)].forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+};
 
 // The last server address is kept even when the username and password are not (encrypted the same way).
 const HOST_KEY = 'iptv.host';
