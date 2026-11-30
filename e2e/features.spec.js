@@ -16,13 +16,12 @@ async function search(page, text) {
   await page.getByPlaceholder('Search titles or actors…').fill(text);
   await expect(page.locator('.count')).toBeVisible();
 }
-// Answer window.prompt / confirm / alert dialogs in order.
-function answer(page, values, { confirm = true } = {}) {
-  page.on('dialog', (d) => {
-    if (d.type() === 'prompt') return d.accept(values.shift() ?? '');
-    if (d.type() === 'confirm') return confirm ? d.accept() : d.dismiss();
-    return d.accept();
-  });
+// Fill in the app's "New profile" popup (opened from the profile menu).
+async function newProfile(page, name, { kids = false } = {}) {
+  await page.getByText('＋ Add profile').click();
+  await page.getByLabel('Profile name').fill(name);
+  if (kids) await page.getByLabel('Kids profile').check();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
 }
 // Type into the app's passcode popup.
 async function typePin(page, pin, button) {
@@ -144,10 +143,9 @@ test.describe('profiles', () => {
     await card.getByTitle('Favorite').click();
     await page.getByPlaceholder('Search titles or actors…').fill('');
 
-    // create a kids profile (name, "kids?" confirm, PIN)
-    answer(page, ['Junior']);
+    // create a kids profile (name and kids tick, then a PIN)
     await menu(page).click();
-    await page.getByText('＋ Add profile').click();
+    await newProfile(page, 'Junior', { kids: true });
     await typePin(page, '1234', 'Save');
     await expect(page.getByRole('button', { name: /Junior/ })).toBeVisible();
     await expect(page.getByLabel('Content restriction')).toHaveValue('kids');
@@ -165,9 +163,8 @@ test.describe('profiles', () => {
   });
 
   test('a kids profile is free to enter and needs the PIN to leave', async ({ page }) => {
-    answer(page, ['Junior']);
     await menu(page).click();
-    await page.getByText('＋ Add profile').click();
+    await newProfile(page, 'Junior', { kids: true });
     await typePin(page, '1234', 'Save');
     await expect(page.getByRole('button', { name: /Junior ▾/ })).toBeVisible();
     await page.reload(); // still locked after a restart
@@ -187,10 +184,8 @@ test.describe('profiles', () => {
   });
 
   test('the active profile survives a reload', async ({ page }) => {
-    answer(page, ['Sam']);
     await menu(page).click();
-    await page.getByText('＋ Add profile').click();
-    await page.getByRole('button', { name: 'Skip' }).click(); // no PIN
+    await newProfile(page, 'Sam');
     await expect(page.getByRole('button', { name: /Sam/ })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('button', { name: /Sam/ })).toBeVisible();

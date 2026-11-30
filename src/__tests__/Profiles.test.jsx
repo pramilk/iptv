@@ -24,17 +24,13 @@ const provider = (url) => {
 
 const ls = (k) => JSON.parse(localStorage.getItem(k));
 const profileList = () => ls('iptv.profiles');
-let prompts; let confirmAnswer;
+
 
 beforeEach(() => {
   localStorage.clear();
   setProfile('main');
   localStorage.setItem('iptv.cfg', JSON.stringify({ host: 'http://prov:8080', user: 'demo', pass: 'demo' }));
   vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => provider(url) })));
-  prompts = [];
-  confirmAnswer = true;
-  vi.spyOn(window, 'prompt').mockImplementation(() => (prompts.length ? prompts.shift() : null));
-  vi.spyOn(window, 'confirm').mockImplementation(() => confirmAnswer);
 });
 
 const ready = async () => { render(<App />); await screen.findByLabelText('Content restriction'); };
@@ -47,10 +43,11 @@ const typePin = async (pin, button = 'Unlock') => {
   await press(button);
 };
 const addProfile = async (name, { kids = false, pin = '' } = {}) => {
-  prompts.push(name);
-  confirmAnswer = kids;
   await openMenu();
   await userEvent.click(screen.getByText(/Add profile/));
+  await userEvent.type(await screen.findByLabelText('Profile name'), name);
+  if (kids) await userEvent.click(screen.getByLabelText('Kids profile'));
+  await press('Create');
   if (!kids) return;
   await screen.findByRole('dialog', { name: 'Kids profile PIN' });
   if (pin) await userEvent.type(screen.getByLabelText('PIN'), pin);
@@ -146,11 +143,16 @@ describe('profiles', () => {
     await openMenu();
     await userEvent.click(screen.getByText(/Add profile/));
     await press('Cancel');
+    // deleting asks first, then still needs the kids PIN
     await openMenu();
     await userEvent.click(screen.getByLabelText('Delete Sam'));
+    await press('Delete');
+    await screen.findByLabelText('PIN');
     await press('Cancel');
     await openMenu();
     await userEvent.click(screen.getByLabelText('Delete Junior'));
+    await press('Delete');
+    await screen.findByLabelText('PIN');
     await press('Cancel');
     expect(profileList().map((p) => p.name)).toEqual(['Main', 'Sam', 'Junior']);
     expect(current('Junior')).toBeInTheDocument();
@@ -172,9 +174,13 @@ describe('profiles', () => {
     await screen.findByRole('button', { name: /Sam/ });
     const sam = profileList().find((p) => p.name === 'Sam');
     localStorage.setItem(`iptv.u_${sam.id}.favs`, JSON.stringify({ 'vod:1': 'vod' }));
-    confirmAnswer = true; // confirm the deletion
     await openMenu();
     await userEvent.click(screen.getByLabelText('Delete Sam'));
+    await press('Cancel'); // cancelling keeps it
+    expect(profileList().map((p) => p.name)).toEqual(['Main', 'Sam']);
+    await openMenu();
+    await userEvent.click(screen.getByLabelText('Delete Sam'));
+    await press('Delete');
     expect(await screen.findByRole('button', { name: /Main/ })).toBeInTheDocument();
     expect(profileList().map((p) => p.name)).toEqual(['Main']);
     expect(localStorage.getItem(`iptv.u_${sam.id}.favs`)).toBeNull();
@@ -186,9 +192,14 @@ describe('profiles', () => {
     expect(screen.queryByLabelText('Delete Main')).toBeNull();
   });
 
-  it('ignores an empty profile name', async () => {
+  it('will not create a profile with an empty name', async () => {
     await ready();
-    await addProfile('   ');
+    await openMenu();
+    await userEvent.click(screen.getByText(/Add profile/));
+    await userEvent.type(await screen.findByLabelText('Profile name'), '   ');
+    expect(within(dialog()).getByRole('button', { name: 'Create' })).toBeDisabled();
+    await userEvent.keyboard('{Enter}{Escape}');
+    expect(dialog()).toBeNull();
     expect(profileList() ?? [{ name: 'Main' }]).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Main/ })).toBeInTheDocument();
   });

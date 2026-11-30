@@ -293,3 +293,12 @@ main.browse{display:block;margin-top:-62px;overflow-y:auto;flex:1}
 .pin-error{min-height:18px;color:#ff9aa5;font-size:13px}
 .pin-btns{display:flex;gap:10px;width:100%}.pin-btns button{flex:1}
 .pin-btns button:disabled{opacity:.5;cursor:default}
+
+.switch-source{white-space:nowrap}
+@media(max-width:1100px){.switch-source span{display:none}}
+
+/* question popup (shares the passcode popup's look) */
+.ask .ask-field{width:100%;display:flex;flex-direction:column;gap:6px;text-align:left;color:var(--m);font-size:12px;margin-top:6px}
+.ask .ask-field input{color:var(--t);font-size:15px;background:var(--p2)}
+.ask-check{width:100%;display:flex;align-items:flex-start;gap:10px;text-align:left;cursor:pointer;margin:2px 0 8px}
+.ask-check input{margin-top:3px;accent-color:var(--a)}.ask-check em{display:block;font-style:normal}

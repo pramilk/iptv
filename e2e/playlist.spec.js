@@ -38,14 +38,14 @@ test('switches between an Xtream login and a playlist without signing out', asyn
   await expect(tabs(page)).toHaveCount(5);
 
   // to a playlist
-  await press(page, '⇄ Switch source');
+  await press(page, 'Switch source');
   await page.getByLabel('Playlist URL').fill(LIST);
   await press(page, 'Connect');
   await expect(tabs(page)).toHaveText(['Live TV', 'My List']);
   await expect(titles(page)).toHaveText(['Playlist News', 'Playlist Sports']);
 
   // and back, with the Xtream login still filled in
-  await press(page, '⇄ Switch source');
+  await press(page, 'Switch source');
   await expect(page.getByLabel('Username')).toHaveValue('demo');
   await expect(page.getByLabel('Password')).toHaveValue('demo');
   await press(page, 'Connect');
@@ -55,7 +55,7 @@ test('switches between an Xtream login and a playlist without signing out', asyn
   await expect(titles(page).filter({ hasText: 'Playlist' })).toHaveCount(0);
 
   // the playlist is remembered too
-  await press(page, '⇄ Switch source');
+  await press(page, 'Switch source');
   await expect(page.getByLabel('Playlist URL')).toHaveValue(LIST);
   await press(page, 'Cancel');
   await expect(tabs(page)).toHaveCount(5);
@@ -64,7 +64,7 @@ test('switches between an Xtream login and a playlist without signing out', asyn
 test('a source that fails to connect leaves the current one working', async ({ page }) => {
   await openPlaylist(page);
   await expect(titles(page)).toHaveCount(2);
-  await press(page, '⇄ Switch source');
+  await press(page, 'Switch source');
   await page.getByLabel('Server URL').fill(HOST);
   await page.getByLabel('Username').fill('demo');
   await page.getByLabel('Password').fill('wrong');

@@ -6,6 +6,7 @@ import Browser from './components/Browser.jsx';
 import Settings from './components/Settings.jsx';
 import Profiles from './components/Profiles.jsx';
 import PinDialog from './components/PinDialog.jsx';
+import AskDialog from './components/AskDialog.jsx';
 import { saveCfg, loadCfg, loadSources, clearCfg, saveHost, loadHost, forgetLogin, signedOut } from './secure.js';
 import { getKey } from './tmdb.js';
 
@@ -33,6 +34,10 @@ export default function App() {
   const [pinAsk, setPinAsk] = useState(null); // the passcode popup that is open, if any
   const requestPin = (options) => new Promise((resolve) => {
     setPinAsk({ ...options, onDone: (value) => { setPinAsk(null); resolve(value); } });
+  });
+  const [question, setQuestion] = useState(null); // the question popup that is open, if any
+  const ask = (options) => new Promise((resolve) => {
+    setQuestion({ ...options, onDone: (answer) => { setQuestion(null); resolve(answer); } });
   });
   const verifyPin = async (hash, title, message) => (await requestPin({
     title, message, validate: async (v) => ((await sha(v)) === hash ? null : 'Wrong PIN'),
@@ -85,11 +90,14 @@ export default function App() {
   };
   const addProfile = async () => {
     if (!(await leaveKids())) return; // a new profile becomes the active one
-    const name = window.prompt('Profile name');
-    if (!name || !name.trim()) return;
-    const kids = window.confirm('Is this a kids profile?\n\nOK = kids content only. Cancel = a normal profile.');
-    const id = `${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '') || 'p'}${Date.now().toString(36)}`;
-    const list = [...profiles, { id, name: name.trim(), kids }];
+    const answer = await ask({
+      icon: '👤', title: 'New profile', message: 'Each profile has its own favourites, history and settings.',
+      inputLabel: 'Profile name', checkLabel: 'Kids profile', checkHint: 'Shows kids content only', confirmLabel: 'Create',
+    });
+    if (!answer) return;
+    const { text: name, checked: kids } = answer;
+    const id = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'p'}${Date.now().toString(36)}`;
+    const list = [...profiles, { id, name, kids }];
     setProfiles(list);
     save('iptv.profiles', list);
     if (kids) {
@@ -106,7 +114,9 @@ export default function App() {
   };
   const deleteProfile = async (id) => {
     const p = profiles.find((x) => x.id === id);
-    if (!p || id === 'main' || !window.confirm(`Delete profile "${p.name}" and all its favourites and history?`)) return;
+    if (!p || id === 'main' || !(await ask({
+      icon: '🗑', title: 'Delete profile?', message: `"${p.name}" and all its favourites and history will be removed.`, confirmLabel: 'Delete',
+    }))) return;
     if (id === profile ? !(await switchProfile('main')) : !(await leaveKids())) return;
     PROFILE_DATA.forEach((k) => remove(`iptv.${k}`, id));
     const list = profiles.filter((x) => x.id !== id);
@@ -206,11 +216,12 @@ export default function App() {
         <button className="ghost" onClick={toggleFs} title={isFs ? 'Exit full screen' : 'Full screen'} aria-label="Full screen">{isFs ? '🗗' : '⛶'}</button>
         <Profiles profiles={profiles} current={profile} onSwitch={switchProfile} onAdd={addProfile} onDelete={deleteProfile} />
         <button className="ghost" onClick={() => setShowSettings(true)} title="Settings" aria-label="Settings">⚙</button>
-        <button className="ghost" onClick={switchSource} title="Change between an Xtream login and an M3U playlist">⇄ Switch source</button>
+        <button className="ghost switch-source" onClick={switchSource} title="Switch source: Xtream login or M3U playlist" aria-label="Switch source">⇄<span> Switch source</span></button>
         <button className="ghost" onClick={logout}>Logout</button>
       </header>
       {err && <div className="banner">{err}</div>}
       <Browser key={`${tab}:${profile}`} tab={tab} data={data} favs={favs} toggleFav={toggleFav} flt={flt} setFlt={setFlt} onContent={onContent} onPin={onPin} locked={!!pin} tmdbKey={tmdbKey} />
+      {question && <AskDialog {...question} />}
       {pinAsk && <PinDialog {...pinAsk} />}
       {showSettings && <Settings onClose={() => setShowSettings(false)} onChange={setTmdbKey} onRefresh={refreshCatalogue} />}
     </div>
