@@ -64,6 +64,10 @@ function provider(posters) {
   const pp = await browser.newPage({ viewport: { width: 300, height: 450 } });
   for (const [i, m] of MOVIES.entries()) { await pp.setContent(posterHtml(m[0], m[2], m[3])); posters['m' + i] = await pp.screenshot({ type: 'png' }); }
   for (const [i, s] of SERIES.entries()) { await pp.setContent(posterHtml(s[0], s[1], s[2])); posters['s' + i] = await pp.screenshot({ type: 'png' }); }
+  // a made-up picture for the live player: the fake provider has no video to play
+  await pp.setViewportSize({ width: 1280, height: 720 });
+  await pp.setContent('<body style="margin:0;width:1280px;height:720px;background:linear-gradient(150deg,#0f172a,#1d4ed8 60%,#0ea5e9);font-family:Segoe UI,Arial,sans-serif;color:#fff;display:flex;flex-direction:column;justify-content:flex-end"><div style="padding:0 70px 28px;font-size:64px;font-weight:800">Morning Briefing</div><div style="background:#dc2626;padding:18px 70px;font-size:34px;font-weight:700">DEMO NEWS</div></body>');
+  const still = `data:image/png;base64,${(await pp.screenshot({ type: 'png' })).toString('base64')}`;
   await pp.close();
 
   const mock = provider(posters); await new Promise((r) => mock.listen(MOCK, '127.0.0.1', r));
@@ -76,7 +80,10 @@ function provider(posters) {
     await page.getByLabel('Server URL').fill('http://example.com:8080');
     await page.getByLabel('Username').fill('your-username'); await page.getByLabel('Password').fill('your-password');
     await page.waitForTimeout(600);
-    await page.screenshot({ path: path.join(out, 'login.jpg'), type: 'jpeg', quality: 82, clip: { x: 410, y: 270, width: 460, height: 470 } }); console.log('  login.jpg');
+    // the form with an even margin around it, however tall it is (the page's <img> must give the same size)
+    const form = await page.locator('form.login').boundingBox();
+    const clip = { x: Math.round(form.x) - 40, y: Math.round(form.y) - 30, width: Math.round(form.width) + 80, height: Math.round(form.height) + 60 };
+    await page.screenshot({ path: path.join(out, 'login.jpg'), type: 'jpeg', quality: 82, clip }); console.log(`  login.jpg ${clip.width}x${clip.height}`);
     await page.getByLabel('Server URL').fill(`http://127.0.0.1:${MOCK}`);
     await page.getByLabel('Username').fill('demo'); await page.getByLabel('Password').fill('demo');
     await page.getByRole('button', { name: 'Connect' }).click();
@@ -87,6 +94,10 @@ function provider(posters) {
     await nav('Movies'); await page.locator('.card').first().waitFor(); await shot('movies.jpg');
     await nav('Series'); await page.locator('.card').first().waitFor(); await shot('series.jpg');
     await nav('Live TV'); await page.locator('.card').first().waitFor();
-    await page.locator('.card').filter({ hasText: 'Demo News' }).click(); await page.getByTestId('epg').waitFor(); await shot('live.jpg');
+    await page.locator('.card').filter({ hasText: 'Demo News' }).click(); await page.getByTestId('epg').waitFor();
+    await page.getByRole('button', { name: 'Retry' }).waitFor(); // the player has given up on the missing stream
+    await page.addStyleTag({ content: '.player .overlay{display:none}' });
+    await page.locator('.player video').evaluate((v, src) => { v.poster = src; v.controls = false; }, still);
+    await shot('live.jpg');
   } finally { app.kill(); mock.close(); await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

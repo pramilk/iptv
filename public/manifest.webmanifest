@@ -1,7 +1,7 @@
 {
   "name": "IPTV Player",
   "short_name": "IPTV",
-  "description": "Watch live TV, movies and series from your Xtream Codes provider.",
+  "description": "Watch live TV, movies and series from your Xtream Codes provider, or channels from an M3U playlist.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
