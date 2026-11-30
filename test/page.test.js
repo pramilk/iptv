@@ -54,6 +54,11 @@ describe('download page', () => {
     for (const f of ['IPTV-Player.zip', 'IPTV-Player.msi']) expect(html).toContain(`href="${GH}/${f}"`);
   });
 
+  it('lists the installer first', () => {
+    const order = [...html.matchAll(/<a class="btn" id="(dl[\w-]*)"/g)].map((m) => m[1]);
+    expect(order).toEqual(['dl-msi', 'dl', 'dl-zip']);
+  });
+
   it('every id that app.js fills in exists on the page', () => {
     const js = read('app.js');
     for (const id of new Set([...js.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]))) expect(html, `#${id}`).toContain(`id="${id}"`);

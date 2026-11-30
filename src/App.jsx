@@ -5,6 +5,7 @@ import Login from './components/Login.jsx';
 import Browser from './components/Browser.jsx';
 import Settings from './components/Settings.jsx';
 import Profiles from './components/Profiles.jsx';
+import PinDialog from './components/PinDialog.jsx';
 import { saveCfg, loadCfg, clearCfg, saveHost, loadHost, forgetLogin, signedOut } from './secure.js';
 import { getKey } from './tmdb.js';
 
@@ -26,14 +27,14 @@ export default function App() {
   // Parental controls: a casual 4-digit PIN (hash kept in this browser) guards loosening the restriction.
   const [pin, setPinState] = useState(() => load('iptv.pin', null));
   const setPin = (h) => { setPinState(h); if (h) save('iptv.pin', h); else remove('iptv.pin'); };
-  const askPin = async (msg) => {
-    if (!pin) return true;
-    const p = window.prompt(msg);
-    if (p === null) return false;
-    if ((await sha(p)) === pin) return true;
-    window.alert('Wrong PIN');
-    return false;
-  };
+  const [pinAsk, setPinAsk] = useState(null); // the passcode popup that is open, if any
+  const requestPin = (options) => new Promise((resolve) => {
+    setPinAsk({ ...options, onDone: (value) => { setPinAsk(null); resolve(value); } });
+  });
+  const verifyPin = async (hash, title, message) => (await requestPin({
+    title, message, validate: async (v) => ((await sha(v)) === hash ? null : 'Wrong PIN'),
+  })) !== null;
+  const askPin = async (message) => !pin || verifyPin(pin, 'Parental PIN', message);
   const onContent = async (v) => {
     const level = { all: 0, no18: 1, kids: 2 };
     if (level[v] < level[flt.content] && !(await askPin('Enter PIN to lift the content restriction'))) return;
@@ -41,11 +42,14 @@ export default function App() {
   };
   const onPin = async () => {
     if (pin && !(await askPin('Enter current PIN'))) return;
-    const n = window.prompt(pin ? 'New 4-digit PIN (leave blank to remove the PIN)' : 'Set a 4-digit parental PIN');
+    const n = await requestPin({
+      title: pin ? 'New PIN' : 'Set a parental PIN',
+      message: pin ? 'Enter a new 4-digit PIN, or leave it blank to remove the PIN.' : 'Choose a 4-digit PIN.',
+      confirmLabel: 'Save', allowEmpty: !!pin,
+      validate: (v) => ((v === '' && pin) || /^\d{4}$/.test(v) ? null : 'PIN must be exactly 4 digits'),
+    });
     if (n === null) return;
-    if (n === '' && pin) return setPin(null);
-    if (!/^\d{4}$/.test(n)) return window.alert('PIN must be exactly 4 digits');
-    setPin(await sha(n));
+    setPin(n === '' ? null : await sha(n));
   };
 
   // ---- profiles: separate favourites / history / filters / PIN per person ----
@@ -60,19 +64,24 @@ export default function App() {
     setPinState(load('iptv.pin', null));
     setTab('home');
   };
+  // A kids profile with a PIN is free to enter and locked on the way out; other profiles with a PIN are locked
+  // on the way in. Anything that would leave the current profile has to pass leaveKids() first.
+  const me = profiles.find((p) => p.id === profile);
+  const kidsLock = me?.kids ? pin : null;
+  const leaveKids = async () => !kidsLock || verifyPin(kidsLock, 'Leave kids profile', `Enter the PIN for ${me.name}`);
   const switchProfile = async (id) => {
     if (id === profile) return true;
+    if (!(await leaveKids())) return false;
+    const target = profiles.find((p) => p.id === id);
     const targetPin = load('iptv.pin', null, id);
-    if (targetPin) {
-      const name = profiles.find((p) => p.id === id)?.name || 'this profile';
-      const p = window.prompt(`Enter the PIN for ${name}`);
-      if (p === null) return false;
-      if ((await sha(p)) !== targetPin) { window.alert('Wrong PIN'); return false; }
-    }
+    // not asked twice when it is the same PIN that was just typed to leave the kids profile
+    if (targetPin && !target?.kids && targetPin !== kidsLock
+      && !(await verifyPin(targetPin, 'Profile locked', `Enter the PIN for ${target?.name || 'this profile'}`))) return false;
     enterProfile(id);
     return true;
   };
   const addProfile = async () => {
+    if (!(await leaveKids())) return; // a new profile becomes the active one
     const name = window.prompt('Profile name');
     if (!name || !name.trim()) return;
     const kids = window.confirm('Is this a kids profile?\n\nOK = kids content only. Cancel = a normal profile.');
@@ -82,15 +91,20 @@ export default function App() {
     save('iptv.profiles', list);
     if (kids) {
       save('iptv.filters', { ...DEFAULT_FILTERS, content: 'kids' }, id);
-      const p = window.prompt('Set a 4-digit PIN for this kids profile (needed to change its restrictions). Leave blank for none.');
-      if (p && /^\d{4}$/.test(p)) save('iptv.pin', await sha(p), id);
+      const p = await requestPin({
+        title: 'Kids profile PIN',
+        message: 'Needed to leave this profile or change its restrictions. Leave blank for none.',
+        confirmLabel: 'Save', cancelLabel: 'Skip', allowEmpty: true,
+        validate: (v) => (v === '' || /^\d{4}$/.test(v) ? null : 'PIN must be exactly 4 digits'),
+      });
+      if (p) save('iptv.pin', await sha(p), id);
     }
     enterProfile(id);
   };
   const deleteProfile = async (id) => {
     const p = profiles.find((x) => x.id === id);
     if (!p || id === 'main' || !window.confirm(`Delete profile "${p.name}" and all its favourites and history?`)) return;
-    if (id === profile && !(await switchProfile('main'))) return;
+    if (id === profile ? !(await switchProfile('main')) : !(await leaveKids())) return;
     PROFILE_DATA.forEach((k) => remove(`iptv.${k}`, id));
     const list = profiles.filter((x) => x.id !== id);
     setProfiles(list);
@@ -167,6 +181,7 @@ export default function App() {
       </header>
       {err && <div className="banner">{err}</div>}
       <Browser key={`${tab}:${profile}`} tab={tab} data={data} favs={favs} toggleFav={toggleFav} flt={flt} setFlt={setFlt} onContent={onContent} onPin={onPin} locked={!!pin} tmdbKey={tmdbKey} />
+      {pinAsk && <PinDialog {...pinAsk} />}
       {showSettings && <Settings onClose={() => setShowSettings(false)} onChange={setTmdbKey} onRefresh={refreshCatalogue} />}
     </div>
   );

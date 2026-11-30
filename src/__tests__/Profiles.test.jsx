@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 // Hashing is covered in filters.test.js; keep it trivial here (jsdom lacks WebCrypto).
@@ -24,7 +24,7 @@ const provider = (url) => {
 
 const ls = (k) => JSON.parse(localStorage.getItem(k));
 const profileList = () => ls('iptv.profiles');
-let prompts; let confirmAnswer; let alertSpy;
+let prompts; let confirmAnswer;
 
 beforeEach(() => {
   localStorage.clear();
@@ -35,19 +35,33 @@ beforeEach(() => {
   confirmAnswer = true;
   vi.spyOn(window, 'prompt').mockImplementation(() => (prompts.length ? prompts.shift() : null));
   vi.spyOn(window, 'confirm').mockImplementation(() => confirmAnswer);
-  alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
 });
 
 const ready = async () => { render(<App />); await screen.findByLabelText('Content restriction'); };
 const openMenu = () => userEvent.click(screen.getByRole('button', { name: /▾/ }));
 const choose = async (text) => { await openMenu(); await userEvent.click(screen.getByText(text)); };
+const dialog = () => screen.queryByRole('dialog');
+const press = (name) => userEvent.click(within(dialog()).getByRole('button', { name }));
+const typePin = async (pin, button = 'Unlock') => {
+  await userEvent.type(await screen.findByLabelText('PIN'), pin);
+  await press(button);
+};
 const addProfile = async (name, { kids = false, pin = '' } = {}) => {
   prompts.push(name);
   confirmAnswer = kids;
-  if (kids) prompts.push(pin);
   await openMenu();
   await userEvent.click(screen.getByText(/Add profile/));
+  if (!kids) return;
+  await screen.findByRole('dialog', { name: 'Kids profile PIN' });
+  if (pin) await userEvent.type(screen.getByLabelText('PIN'), pin);
+  await press(pin ? 'Save' : 'Skip');
 };
+const junior = async () => { // starts in a kids profile locked with 1234
+  await ready();
+  await addProfile('Junior', { kids: true, pin: '1234' });
+  await screen.findByRole('button', { name: /Junior ▾/ });
+};
+const current = (name) => screen.getByRole('button', { name: new RegExp(`${name} ▾`) });
 
 describe('profiles', () => {
   it('starts with a Main profile', async () => {
@@ -90,32 +104,66 @@ describe('profiles', () => {
     expect(screen.getByLabelText('Language')).toHaveValue('tamil');
   });
 
-  it('switching into a PIN-protected profile needs the PIN', async () => {
-    await ready();
-    await addProfile('Junior', { kids: true, pin: '1234' });
-    await screen.findByRole('button', { name: /Junior/ });
-    await choose('👤 Main');                     // leaving is free
-    await screen.findByRole('button', { name: /Main/ });
-
-    prompts.push('0000');                        // wrong PIN
-    await choose('🧒 Junior');
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Wrong PIN'));
-    expect(screen.getByRole('button', { name: /Main/ })).toBeInTheDocument();
-
-    prompts.push('1234');                        // right PIN
-    await choose('🧒 Junior');
-    expect(await screen.findByRole('button', { name: /Junior/ })).toBeInTheDocument();
+  it('leaving a kids profile needs its PIN; a wrong one keeps the popup open', async () => {
+    await junior();
+    await choose('👤 Main');
+    await typePin('0000');
+    expect(await screen.findByText('Wrong PIN')).toBeInTheDocument();
+    expect(current('Junior')).toBeInTheDocument();
+    await typePin('1234');
+    expect(await screen.findByRole('button', { name: /Main ▾/ })).toBeInTheDocument();
+    expect(dialog()).toBeNull();
   });
 
-  it('cancelling the PIN prompt stays on the current profile', async () => {
-    await ready();
-    await addProfile('Junior', { kids: true, pin: '1234' });
-    await screen.findByRole('button', { name: /Junior/ });
+  it('entering a kids profile is free', async () => {
+    await junior();
     await choose('👤 Main');
-    await screen.findByRole('button', { name: /Main/ });
-    prompts.push(null);
+    await typePin('1234');
+    await screen.findByRole('button', { name: /Main ▾/ });
     await choose('🧒 Junior');
-    expect(screen.getByRole('button', { name: /Main/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Junior ▾/ })).toBeInTheDocument();
+    expect(dialog()).toBeNull();
+  });
+
+  it('cancelling the popup stays in the kids profile (button and Escape)', async () => {
+    await junior();
+    await choose('👤 Main');
+    await press('Cancel');
+    expect(dialog()).toBeNull();
+    await choose('👤 Main');
+    await userEvent.keyboard('{Escape}');
+    expect(dialog()).toBeNull();
+    expect(current('Junior')).toBeInTheDocument();
+  });
+
+  it('a kids profile cannot be left by adding or deleting a profile', async () => {
+    await ready();
+    await addProfile('Sam');
+    await screen.findByRole('button', { name: /Sam ▾/ });
+    await addProfile('Junior', { kids: true, pin: '1234' });
+    await screen.findByRole('button', { name: /Junior ▾/ });
+
+    await openMenu();
+    await userEvent.click(screen.getByText(/Add profile/));
+    await press('Cancel');
+    await openMenu();
+    await userEvent.click(screen.getByLabelText('Delete Sam'));
+    await press('Cancel');
+    await openMenu();
+    await userEvent.click(screen.getByLabelText('Delete Junior'));
+    await press('Cancel');
+    expect(profileList().map((p) => p.name)).toEqual(['Main', 'Sam', 'Junior']);
+    expect(current('Junior')).toBeInTheDocument();
+  });
+
+  it('a normal profile with a PIN is still locked on the way in', async () => {
+    localStorage.setItem('iptv.pin', JSON.stringify('h:9999')); // Main
+    await ready();
+    await addProfile('Sam');
+    await screen.findByRole('button', { name: /Sam ▾/ });
+    await choose('👤 Main');
+    await typePin('9999');
+    expect(await screen.findByRole('button', { name: /Main ▾/ })).toBeInTheDocument();
   });
 
   it('deleting a profile removes its data and returns to Main', async () => {

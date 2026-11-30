@@ -24,6 +24,11 @@ function answer(page, values, { confirm = true } = {}) {
     return d.accept();
   });
 }
+// Type into the app's passcode popup.
+async function typePin(page, pin, button) {
+  await page.getByLabel('PIN', { exact: true }).fill(pin);
+  await page.getByRole('dialog').getByRole('button', { name: button }).click();
+}
 async function playFirstEpisode(page) {
   await nav(page, 'Series');
   await search(page, 'space show');
@@ -140,9 +145,10 @@ test.describe('profiles', () => {
     await page.getByPlaceholder('Search titles or actors…').fill('');
 
     // create a kids profile (name, "kids?" confirm, PIN)
-    answer(page, ['Junior', '1234']);
+    answer(page, ['Junior']);
     await menu(page).click();
     await page.getByText('＋ Add profile').click();
+    await typePin(page, '1234', 'Save');
     await expect(page.getByRole('button', { name: /Junior/ })).toBeVisible();
     await expect(page.getByLabel('Content restriction')).toHaveValue('kids');
 
@@ -153,35 +159,38 @@ test.describe('profiles', () => {
     // back to Main: favourite is still there
     await menu(page).click();
     await page.getByText('👤 Main').click();
+    await typePin(page, '1234', 'Unlock'); // leaving the kids profile needs the PIN
     await nav(page, 'My List');
     await expect(titles(page).filter({ hasText: 'Space Quest' })).toHaveCount(1);
   });
 
-  test('switching into a PIN-protected profile asks for the PIN', async ({ page }) => {
-    answer(page, ['Junior', '1234']);
+  test('a kids profile is free to enter and needs the PIN to leave', async ({ page }) => {
+    answer(page, ['Junior']);
     await menu(page).click();
     await page.getByText('＋ Add profile').click();
-    await expect(page.getByRole('button', { name: /Junior/ })).toBeVisible();
+    await typePin(page, '1234', 'Save');
+    await expect(page.getByRole('button', { name: /Junior ▾/ })).toBeVisible();
+    await page.reload(); // still locked after a restart
+
     await menu(page).click();
     await page.getByText('👤 Main').click();
-    await expect(page.getByRole('button', { name: /Main/ })).toBeVisible();
+    await typePin(page, '0000', 'Unlock');
+    await expect(page.getByText('Wrong PIN')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Junior ▾/ })).toBeVisible();
+    await typePin(page, '1234', 'Unlock');
+    await expect(page.getByRole('button', { name: /Main ▾/ })).toBeVisible();
 
-    // wrong PIN first, then the right one
-    const pins = ['0000', '1234'];
-    page.removeAllListeners('dialog');
-    page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(pins.shift() ?? '') : d.accept()));
     await menu(page).click();
     await page.getByText('🧒 Junior').click();
-    await expect(page.getByRole('button', { name: /Main/ })).toBeVisible();
-    await menu(page).click();
-    await page.getByText('🧒 Junior').click();
-    await expect(page.getByRole('button', { name: /Junior/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Junior ▾/ })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('the active profile survives a reload', async ({ page }) => {
     answer(page, ['Sam']);
     await menu(page).click();
     await page.getByText('＋ Add profile').click();
+    await page.getByRole('button', { name: 'Skip' }).click(); // no PIN
     await expect(page.getByRole('button', { name: /Sam/ })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('button', { name: /Sam/ })).toBeVisible();

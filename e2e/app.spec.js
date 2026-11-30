@@ -18,9 +18,10 @@ async function search(page, text) {
 }
 const nav = (page, name) => page.locator('nav').getByRole('button', { name, exact: true }).click();
 
-// Answer window.prompt/alert dialogs in order.
-function answer(page, values) {
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(values.shift() ?? '') : d.accept()));
+// Type into the app's passcode popup.
+async function typePin(page, pin, button) {
+  await page.getByLabel('PIN', { exact: true }).fill(pin);
+  await page.getByRole('dialog').getByRole('button', { name: button }).click();
 }
 
 test.describe('login', () => {
@@ -105,13 +106,15 @@ test.describe('parental controls', () => {
   });
 
   test('a PIN is required to lift the restriction', async ({ page }) => {
-    answer(page, ['1234', '0000', '1234']);
-    await page.getByRole('button', { name: '🔓 PIN' }).click();            // sets 1234
+    await page.getByRole('button', { name: '🔓 PIN' }).click();
+    await typePin(page, '1234', 'Save');
     await expect(page.getByRole('button', { name: '🔒 PIN' })).toBeVisible();
     await page.getByLabel('Content restriction').selectOption('no18');      // free
-    await page.getByLabel('Content restriction').selectOption('all');       // asks → 0000 (wrong)
+    await page.getByLabel('Content restriction').selectOption('all');
+    await typePin(page, '0000', 'Unlock');                                  // wrong
+    await expect(page.getByText('Wrong PIN')).toBeVisible();
     await expect(page.getByLabel('Content restriction')).toHaveValue('no18');
-    await page.getByLabel('Content restriction').selectOption('all');       // asks → 1234
+    await typePin(page, '1234', 'Unlock');
     await expect(page.getByLabel('Content restriction')).toHaveValue('all');
   });
 

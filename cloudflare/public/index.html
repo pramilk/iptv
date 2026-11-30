@@ -62,6 +62,11 @@
 
       <div class="download">
         <div class="btns">
+          <a class="btn" id="dl-msi" href="https://github.com/pramilk/iptv/releases/latest/download/IPTV-Player.msi" download>
+            <span class="btn-main">Download .msi</span>
+            <span class="btn-sub" id="dl-msi-meta">Windows 10 / 11 · 64-bit</span>
+            <span class="btn-sub">Recommended. Installer with shortcuts and uninstall.</span>
+          </a>
           <a class="btn" id="dl" href="https://github.com/pramilk/iptv/releases/latest/download/IPTV-Player.exe" download>
             <span class="btn-main">Download .exe</span>
             <span class="btn-sub" id="dl-meta">Windows 10 / 11 · 64-bit</span>
@@ -72,15 +77,10 @@
             <span class="btn-sub" id="dl-zip-meta">Windows 10 / 11 · 64-bit</span>
             <span class="btn-sub">Same app. Use this if the .exe is blocked.</span>
           </a>
-          <a class="btn" id="dl-msi" href="https://github.com/pramilk/iptv/releases/latest/download/IPTV-Player.msi" download>
-            <span class="btn-main">Download .msi</span>
-            <span class="btn-sub" id="dl-msi-meta">Windows 10 / 11 · 64-bit</span>
-            <span class="btn-sub">Installer. Adds shortcuts and uninstall.</span>
-          </a>
         </div>
         <p class="small muted">Free, no account needed. All three downloads contain the same tiny starter, <code>IPTV-Player.exe</code>, which sets everything up for you.</p>
+        <p class="small muted"><strong>Using the .msi:</strong> double-click it to install for your own Windows account (no administrator password), then open <strong>IPTV Player</strong> from the Start menu or desktop. Remove it from Settings, under Apps. Windows may show a warning first (see "How to install" below).</p>
         <p class="small muted"><strong>Using the .zip:</strong> right-click the downloaded file, choose <strong>Extract All</strong>, then open <code>IPTV-Player.exe</code> from the new folder. If Windows still warns, right-click the .exe, choose <strong>Properties</strong>, tick <strong>Unblock</strong> and click OK.</p>
-        <p class="small muted"><strong>Using the .msi:</strong> double-click it to install for your own Windows account (no administrator password), then open <strong>IPTV Player</strong> from the Start menu or desktop. Remove it from Settings, under Apps. Windows may show the same warning as for the .exe.</p>
       </div>
 
       <div class="need">
@@ -97,10 +97,13 @@
 
       <details class="verify">
         <summary>Verify your download (recommended)</summary>
-        <p>The SHA-256 checksum of the file should be:</p>
+        <p>The SHA-256 checksum of <code>IPTV-Player.msi</code> should be:</p>
+        <p><code id="sha-msi">loading…</code></p>
+        <p>The SHA-256 checksum of <code>IPTV-Player.exe</code> should be:</p>
         <p><code id="sha">loading…</code> <button type="button" id="copy" class="link" hidden>Copy</button></p>
         <p>To check, open PowerShell in your Downloads folder and run:</p>
-        <pre><code>Get-FileHash .\IPTV-Player.exe -Algorithm SHA256</code></pre>
+        <pre><code>Get-FileHash .\IPTV-Player.msi -Algorithm SHA256</code></pre>
+        <p class="small muted">For the .exe, use its file name instead.</p>
         <p class="small muted">If the two values differ, delete the file and download it again.</p>
       </details>
     </section>
@@ -137,8 +140,8 @@
     <section id="install" class="steps">
       <h2>How to install</h2>
       <ol>
-        <li><strong>Download</strong> <code>IPTV-Player.exe</code> using the button above.</li>
-        <li><strong>Double-click it.</strong> The first time, it downloads what it needs (about 37 MB, once) and checks it is genuine. Then a window opens and the player opens in its own window. Closing the player window quits the program.</li>
+        <li><strong>Download</strong> <code>IPTV-Player.msi</code> using the first button above.</li>
+        <li><strong>Double-click it</strong> and follow the setup steps, where you can choose the shortcuts. Then open IPTV Player. (With the .exe or .zip there is no setup: just double-click <code>IPTV-Player.exe</code>.) The first time, it downloads what it needs (about 37 MB, once) and checks it is genuine. Then a window opens and the player opens in its own window. Closing the player window quits the program.</li>
         <li><strong>Sign in</strong> with the Xtream Codes server URL, username and password from your IPTV provider (see "What you need to sign in" above).</li>
       </ol>
       <div class="note">

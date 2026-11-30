@@ -12,6 +12,7 @@
       var mk = v.msi && v.msi.size ? Math.max(1, Math.round(v.msi.size / 1024)) + ' KB' : '';
       $('dl-msi-meta').textContent = 'Version ' + v.version + (mk ? ' · ' + mk : '') + ' · Windows 10 / 11 · 64-bit';
       $('sha').textContent = l.sha256 || 'Not available right now.';
+      $('sha-msi').textContent = (v.msi && v.msi.sha256) || 'Not available right now.';
       $('ver').textContent = 'IPTV Player ' + v.version;
       if (v.released) $('date').textContent = 'Released ' + new Date(v.released).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
       var copy = $('copy');
@@ -21,5 +22,5 @@
         navigator.clipboard.writeText(l.sha256).then(function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy'; }, 1500); });
       });
     })
-    .catch(function () { $('sha').textContent = 'Not available right now. Please try again later.'; });
+    .catch(function () { $('sha').textContent = $('sha-msi').textContent = 'Not available right now. Please try again later.'; });
 }());

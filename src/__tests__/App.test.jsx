@@ -97,34 +97,38 @@ describe('App — parental PIN', () => {
     await screen.findByLabelText('Content restriction');
   };
 
+  const typePin = async (pin, button) => {
+    await userEvent.type(await screen.findByLabelText('PIN'), pin);
+    await userEvent.click(screen.getByRole('button', { name: button }));
+  };
+
   it('restricting is free; loosening needs the PIN', async () => {
     await signedIn();
-    const prompt = vi.spyOn(window, 'prompt'); const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const sel = screen.getByLabelText('Content restriction');
 
-    prompt.mockReturnValueOnce('1234'); // set a PIN
-    await userEvent.click(screen.getByText('🔓 PIN'));
+    await userEvent.click(screen.getByText('🔓 PIN')); // set a PIN
+    await typePin('1234', 'Save');
     expect(await screen.findByText('🔒 PIN')).toBeInTheDocument();
 
-    await userEvent.selectOptions(sel, 'no18'); // stricter: no prompt
+    await userEvent.selectOptions(sel, 'no18'); // stricter: no popup
+    expect(sel).toHaveValue('no18');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await userEvent.selectOptions(sel, 'all');
+    await typePin('0000', 'Unlock'); // wrong PIN
+    expect(await screen.findByText('Wrong PIN')).toBeInTheDocument();
     expect(sel).toHaveValue('no18');
 
-    prompt.mockReturnValueOnce('0000'); // wrong PIN
-    await userEvent.selectOptions(sel, 'all');
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Wrong PIN'));
-    expect(sel).toHaveValue('no18');
-
-    prompt.mockReturnValueOnce('1234'); // right PIN
-    await userEvent.selectOptions(sel, 'all');
+    await typePin('1234', 'Unlock'); // right PIN
     await waitFor(() => expect(sel).toHaveValue('all'));
   });
 
-  it('rejects a PIN that is not 4 digits', async () => {
+  it('only accepts 4 digits', async () => {
     await signedIn();
-    vi.spyOn(window, 'prompt').mockReturnValueOnce('12');
-    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
     await userEvent.click(screen.getByText('🔓 PIN'));
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('PIN must be exactly 4 digits'));
+    await userEvent.type(await screen.findByLabelText('PIN'), 'a1b2');
+    expect(screen.getByLabelText('PIN')).toHaveValue('12');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(localStorage.getItem('iptv.pin')).toBeNull();
   });
 });
