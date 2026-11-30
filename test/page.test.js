@@ -75,6 +75,30 @@ describe('download page', () => {
   });
 });
 
+describe.each(['about.html', 'privacy.html'])('%s', (file) => {
+  const page = read(file);
+  it('has a title, one h1, and is linked from the home page', () => {
+    expect(page).toMatch(/<title>[^<]+<\/title>/);
+    expect(page.match(/<h1[ >]/g)).toHaveLength(1);
+    expect(html).toContain(`href="/${file}"`);
+  });
+  it('has nothing the Content-Security-Policy would block', () => {
+    expect(page).not.toMatch(/<script|<style[\s>]|\sstyle="|\son[a-z]+="/i);
+  });
+  it('only loads its own files, and every local link exists', () => {
+    for (const [, u] of page.matchAll(/(?:src|<link rel="(?:icon|stylesheet)"[^>]*href)="([^"]+)"/g)) expect(u).toMatch(/^\//);
+    for (const [, u] of page.matchAll(/(?:href|src)="(\/[^"]+)"/g)) expect(fs.existsSync(path.join(pub, u.slice(1))), u).toBe(true);
+  });
+});
+
+describe('about page', () => {
+  it('names every library that ships with the app', () => {
+    const deps = Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).dependencies);
+    const about = read('about.html').toLowerCase();
+    for (const d of deps) expect(about, d).toContain(d.replace('-dom', ' dom'));
+  });
+});
+
 describe('search engine setup', () => {
   const site = 'https://iptv-player-4do.pages.dev';
   it('has a canonical link, robots meta, and social-preview tags with an image that exists', () => {

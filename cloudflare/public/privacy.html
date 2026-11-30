@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · IPTV Player</title>
+  <meta name="description" content="What the IPTV Player program and this website store, and which other services they contact.">
+  <meta name="theme-color" content="#141414">
+  <link rel="canonical" href="https://iptv-player-4do.pages.dev/privacy">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><img src="/icon-192.png" alt="" width="28" height="28"> IPTV Player</a>
+    <nav aria-label="Pages">
+      <a href="/">Download</a>
+      <a href="/about.html">About</a>
+      <a href="/privacy.html" aria-current="page">Privacy</a>
+    </nav>
+  </header>
+
+  <main class="doc">
+    <h1>Privacy</h1>
+    <p class="muted small">Last updated 29 November 2026</p>
+    <p>In short: there are no IPTV Player accounts, and neither the program nor this website runs analytics or advertising. What you save stays on your computer. Using the program does connect you to other services, listed below.</p>
+
+    <h2>This website</h2>
+    <ul>
+      <li>It sets no cookies of its own and has no analytics or tracking scripts.</li>
+      <li>It is hosted by <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare</a>, which processes technical details such as your IP address and browser type to deliver and protect the site.</li>
+      <li>The downloads come from <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub</a>, which applies its own privacy statement.</li>
+      <li>The "Buy me a coffee" link leads to a separate website with its own policy. Nothing is sent there unless you follow the link.</li>
+    </ul>
+
+    <h2>What the program keeps on your computer</h2>
+    <ul>
+      <li>Your saved login or playlist address, stored encrypted. Untick "Remember me" if you do not want it saved (the last server address is still remembered).</li>
+      <li>Favourites, watch history, resume positions, whether titles played, profiles and settings. These are not encrypted. A parental PIN is stored only in scrambled (hashed) form.</li>
+      <li>Your TMDB key, if you add one.</li>
+      <li>A cached copy of your catalogue and of poster images, so the program starts quickly.</li>
+    </ul>
+    <p>None of this is sent to the developer.</p>
+
+    <h2>What the program connects to</h2>
+    <ul>
+      <li><strong>This website</strong>, each time it starts, to check for an update. Cloudflare sees your IP address.</li>
+      <li><strong>nodejs.org</strong>, the first time, to download Node.js.</li>
+      <li><strong>Your IPTV provider</strong>, with your username and password. If the server address begins with <code>http://</code> rather than <code>https://</code>, they travel unencrypted.</li>
+      <li><strong>Playlist and channel servers.</strong> A playlist is downloaded from wherever it is hosted (the public lists are on GitHub). Each channel you play, and each logo or poster shown, is fetched from the server that holds it, which sees your IP address.</li>
+      <li><strong>TMDB</strong>, only if you add your own key: it receives titles you open or watch and names you search for.</li>
+      <li><strong>YouTube</strong>, only when you choose to watch a trailer.</li>
+    </ul>
+    <p>Those services are run by others and follow their own privacy policies.</p>
+
+    <h2>Removing your data</h2>
+    <ul>
+      <li><strong>Saved logins:</strong> press Logout, then untick "Remember me".</li>
+      <li><strong>History:</strong> use "Clear history" or remove individual items. Deleting a profile removes its favourites and history.</li>
+      <li><strong>Everything:</strong> clear the site data for <code>localhost</code> in the browser the player uses (Edge, Chrome or Brave), and delete the folders <code>%LOCALAPPDATA%\IPTV Player</code> and <code>%LOCALAPPDATA%\iptv-player</code>.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>Neither the website nor the program asks for personal details from anyone, including children.</p>
+
+    <h2>Changes and contact</h2>
+    <p>If this policy changes, the new version and its date will appear on this page. For questions, <a href="https://github.com/pramilk/iptv/issues" rel="noopener">open an issue on GitHub</a>. Issues are public, so do not include personal details.</p>
+  </main>
+
+  <footer>
+    <p class="small muted"><a href="/">Download</a> · <a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a> · <a href="/licenses.txt">Open-source licences</a></p>
+  </footer>
+</body>
+</html>

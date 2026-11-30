@@ -106,6 +106,17 @@ The local server is hardened because it is a proxy:
 - A strict Content-Security-Policy is sent with the app.
 - The saved login is stored encrypted (AES-GCM, non-extractable key in IndexedDB). Untick "Remember me" to keep only the server address.
 
+## Open-source credits
+
+The app is built on [React](https://react.dev) (MIT), [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0) and
+[Node.js](https://nodejs.org) (MIT). Building and testing use [Vite](https://vite.dev), [Vitest](https://vitest.dev),
+[Playwright](https://playwright.dev), [Testing Library](https://testing-library.com),
+[WiX Toolset](https://wixtoolset.org) and a few smaller tools. The public playlists on the sign-in screen come from
+[iptv-org](https://github.com/iptv-org/iptv) and [Free-TV](https://github.com/Free-TV/IPTV).
+
+The full list is on the [About page](https://iptv-player-4do.pages.dev/about), and the licences of what ships with the
+app are in [licenses.txt](cloudflare/public/licenses.txt).
+
 ## Project layout
 
 | Path | What |

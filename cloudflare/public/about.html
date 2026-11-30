@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About · IPTV Player</title>
+  <meta name="description" content="What IPTV Player is, how it works, and the open-source projects it is built with.">
+  <meta name="theme-color" content="#141414">
+  <link rel="canonical" href="https://iptv-player-4do.pages.dev/about">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><img src="/icon-192.png" alt="" width="28" height="28"> IPTV Player</a>
+    <nav aria-label="Pages">
+      <a href="/">Download</a>
+      <a href="/about.html" aria-current="page">About</a>
+      <a href="/privacy.html">Privacy</a>
+    </nav>
+  </header>
+
+  <main class="doc">
+    <h1>About IPTV Player</h1>
+    <p>IPTV Player is a free player for Windows. You bring your own Xtream Codes login or M3U playlist, and it gives you live TV, movies and series in a tidy window, with favourites, watch history, profiles and parental controls.</p>
+    <p>It is an independent project and is not affiliated with any IPTV provider. It does not provide or host any content. It offers links to public playlists maintained by others, and you are responsible for having the right to view what you watch.</p>
+
+    <h2>How it works</h2>
+    <p>A small starter program downloads the app and keeps it up to date. The app is a web page served by a small server that runs only on your own computer and fetches content from your provider or playlist on your behalf.</p>
+
+    <h2>Open-source software in the app</h2>
+    <p>These are part of what runs on your computer. Their licences are reproduced on the <a href="/licenses.txt">open-source licences</a> page.</p>
+    <ul>
+      <li><a href="https://react.dev" rel="noopener">React, React DOM and Scheduler</a> (MIT): the user interface</li>
+      <li><a href="https://github.com/video-dev/hls.js" rel="noopener">hls.js</a> (Apache-2.0): plays live HLS streams</li>
+      <li><a href="https://nodejs.org" rel="noopener">Node.js</a> (MIT): runs the local server; the starter downloads it from nodejs.org</li>
+    </ul>
+
+    <h2>Open-source tools used to build and test it</h2>
+    <p>These help make the program but are not part of it.</p>
+    <ul>
+      <li><a href="https://vite.dev" rel="noopener">Vite</a> and its React plugin (MIT): building the app</li>
+      <li><a href="https://vitest.dev" rel="noopener">Vitest</a> (MIT): tests</li>
+      <li><a href="https://playwright.dev" rel="noopener">Playwright</a> (Apache-2.0): browser tests and screenshots</li>
+      <li><a href="https://testing-library.com" rel="noopener">Testing Library</a> (MIT): interface tests</li>
+      <li><a href="https://github.com/jsdom/jsdom" rel="noopener">jsdom</a> (MIT) and <a href="https://github.com/dumbmatter/fakeIndexedDB" rel="noopener">fake-indexeddb</a> (Apache-2.0): a stand-in browser for tests</li>
+      <li><a href="https://github.com/open-cli-tools/concurrently" rel="noopener">concurrently</a> (MIT): running the development servers together</li>
+      <li><a href="https://github.com/nodejs/postject" rel="noopener">postject</a> and <a href="https://github.com/electron/node-rcedit" rel="noopener">rcedit</a> (MIT): making the standalone executable</li>
+      <li><a href="https://wixtoolset.org" rel="noopener">WiX Toolset</a> (MS-RL): making the .msi installer</li>
+    </ul>
+
+    <h2>Community playlists and services</h2>
+    <ul>
+      <li><a href="https://github.com/iptv-org/iptv" rel="noopener">iptv-org</a> and <a href="https://github.com/Free-TV/IPTV" rel="noopener">Free-TV</a>: the public playlists offered on the sign-in screen. They are separate projects and are not part of IPTV Player.</li>
+      <li><a href="https://www.themoviedb.org" rel="noopener">TMDB</a> (optional, with your own key): recommendations and age ratings. This product uses the TMDB API but is not endorsed or certified by TMDB.</li>
+    </ul>
+
+    <h2>Contact</h2>
+    <p>Questions, problems and ideas: <a href="https://github.com/pramilk/iptv/issues" rel="noopener">open an issue on GitHub</a>. Issues are public, so leave out passwords and playlist addresses.</p>
+  </main>
+
+  <footer>
+    <p class="small muted"><a href="/">Download</a> · <a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a> · <a href="/licenses.txt">Open-source licences</a></p>
+  </footer>
+</body>
+</html>
