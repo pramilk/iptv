@@ -13,3 +13,4 @@ build/
 cloudflare/public/version.json
 cloudflare/.wrangler/
 .wrangler/
+.wix/

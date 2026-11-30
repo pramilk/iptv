@@ -7,6 +7,7 @@ const pub = path.join(__dirname, '..', 'cloudflare', 'public');
 const read = (f) => fs.readFileSync(path.join(pub, f), 'utf8');
 const html = read('index.html');
 const headers = read('_headers');
+const GH = 'https://github.com/pramilk/iptv/releases/latest/download'; // the newest GitHub release
 
 describe('download page', () => {
   it('has the basics: title, description, one h1', () => {
@@ -21,9 +22,9 @@ describe('download page', () => {
       .map((u) => (u.startsWith(SITE + '/') ? u.slice(SITE.length) : u)); // the canonical URL is this same site
     expect(refs.length).toBeGreaterThan(3);
     for (const u of refs) {
-      if (u === 'https://buymeacoffee.com/xqzdksauy8') continue; // the support link is the one allowed outside link
+      if (u === 'https://buymeacoffee.com/xqzdksauy8') continue; // the support link is allowed
+      if (u.startsWith(GH + '/')) continue; // and so are the downloads
       expect(u, `external reference: ${u}`).toMatch(/^\//);
-      if (u.startsWith('/download/')) continue; // served from R2 by the download function
       expect(fs.existsSync(path.join(pub, u.replace(/^\//, ''))), `missing file for ${u}`).toBe(true);
     }
   });
@@ -48,12 +49,9 @@ describe('download page', () => {
     }
   });
 
-  it('offers the starter as a zip too', () => {
-    expect(html).toMatch(/href="\/download\/IPTV-Player\.zip"/);
-  });
-
-  it('the download button points at the starter', () => {
-    expect(html).toMatch(/id="dl"[^>]*href="\/download\/IPTV-Player\.exe"|href="\/download\/IPTV-Player\.exe"[^>]*id="dl"/);
+  it('offers the starter as .exe, .zip and .msi, all from the newest GitHub release', () => {
+    expect(html).toContain(`id="dl" href="${GH}/IPTV-Player.exe"`);
+    for (const f of ['IPTV-Player.zip', 'IPTV-Player.msi']) expect(html).toContain(`href="${GH}/${f}"`);
   });
 
   it('every id that app.js fills in exists on the page', () => {
@@ -85,7 +83,7 @@ describe('search engine setup', () => {
   it('has valid structured data for a software application', () => {
     const j = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]);
     expect(j['@type']).toBe('SoftwareApplication');
-    expect(j.downloadUrl).toBe(`${site}/download/IPTV-Player.exe`);
+    expect(j.downloadUrl).toBe(`${GH}/IPTV-Player.exe`);
     expect(j.offers.price).toBe('0');
   });
   it('robots.txt points to the sitemap and keeps crawlers out of the downloads', () => {

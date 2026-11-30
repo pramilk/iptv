@@ -5,7 +5,7 @@ import Login from './components/Login.jsx';
 import Browser from './components/Browser.jsx';
 import Settings from './components/Settings.jsx';
 import Profiles from './components/Profiles.jsx';
-import { saveCfg, loadCfg, clearCfg } from './secure.js';
+import { saveCfg, loadCfg, clearCfg, saveHost, loadHost, forgetLogin, signedOut } from './secure.js';
 import { getKey } from './tmdb.js';
 
 const TABS = [['home', 'Home'], ['vod', 'Movies'], ['series', 'Series'], ['live', 'Live TV'], ['fav', 'My List']];
@@ -108,18 +108,24 @@ export default function App() {
   }, []);
   const toggleFs = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
 
-  const connect = useCallback(async (cfg) => {
+  const connect = useCallback(async (cfg, remember = !forgetLogin.get()) => {
     setCfg(cfg);
     const r = await api('');
     if (!r.user_info || r.user_info.auth != 1) throw new Error('Login rejected — check username, password and account status.');
-    await saveCfg(cfg); // stored encrypted
+    forgetLogin.set(!remember);
+    signedOut.set(false);
+    if (remember) await saveCfg(cfg); else clearCfg(); // stored encrypted
+    await saveHost(cfg.host);
+    setSavedCfg(remember ? cfg : { host: cfg.host }); // what the form shows after Logout
     setSession({ cfg, info: r.user_info });
   }, []);
 
   useEffect(() => {
-    loadCfg()
-      .then((saved) => { setSavedCfg(saved); return saved ? connect(saved).catch(() => {}) : null; })
-      .finally(() => setReady(true));
+    (async () => {
+      const saved = await loadCfg();
+      setSavedCfg(saved || { host: await loadHost() });
+      if (saved && !signedOut.get()) await connect(saved).catch(() => {});
+    })().finally(() => setReady(true));
   }, [connect]);
 
   // preload every section so tab switching and Favorites are instant
@@ -135,14 +141,16 @@ export default function App() {
     setFavs((p) => { const n = { ...p }; if (n[id]) delete n[id]; else n[id] = type; save('iptv.favs', n); return n; });
   };
 
-  const logout = () => { clearCfg(); clearMem(); setSession(null); setData({}); };
+  const forget = () => { forgetLogin.set(true); clearCfg(); };
+  // a remembered login stays filled in on the sign-in screen, but is not used until Connect is pressed
+  const logout = () => { signedOut.set(true); clearMem(); setSession(null); setData({}); };
   const refreshCatalogue = async () => {
     await clearCatalogue(); setData({});
     ['live', 'vod', 'series'].forEach((t) => loadSection(t, (f) => setData((p) => ({ ...p, [t]: f }))).then((d) => setData((p) => ({ ...p, [t]: d }))).catch((e) => setErr(`Failed to load ${t}: ${e.message}`)));
   };
 
   if (!ready) return null;
-  if (!session) return <Login onConnect={connect} initial={savedCfg} />;
+  if (!session) return <Login onConnect={connect} onForget={forget} initial={savedCfg} initialRemember={!forgetLogin.get()} />;
 
   const exp = session.info.exp_date ? new Date(session.info.exp_date * 1000).toLocaleDateString() : null;
   return (

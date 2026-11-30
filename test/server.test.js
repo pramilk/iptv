@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { spawn } from 'node:child_process';
 import mod from '../server.js';
 
 // Integration: the real proxy server (security rules, compression, connection reuse, image cache)
@@ -320,6 +321,70 @@ describe('poster image cache', () => {
     fs.writeFileSync(path.join(cacheDir, meta), JSON.stringify({ t: Date.now() - 8 * 24 * 3600 * 1000, type: 'image/png' }));
     expect((await img('/poster.png')).headers['x-cache']).toBe('MISS');
     expect(seen.hits['/poster.png']).toBe(2);
+  });
+});
+
+// ---------------------------------------------------------------- its own window
+describe('quitting when the window is closed', () => {
+  const open = () => new Promise((resolve) => {
+    const r = http.get({ host: '127.0.0.1', port: appPort, path: '/alive', agent: false }, (reply) => resolve({ r, reply }));
+  });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  it('calls onIdle only after the last page has gone, and not on a quick reload', async () => {
+    let idle = 0;
+    await new Promise((r) => app.close(r));
+    await start({ onIdle: () => { idle += 1; }, closeGrace: 150 });
+    const a = await open();
+    expect(a.reply.headers['content-type']).toBe('text/event-stream');
+    const b = await open();
+    a.r.destroy();
+    await wait(300);
+    expect(idle).toBe(0); // another page is still open
+    b.r.destroy();
+    await wait(50);
+    const c = await open(); // reload
+    await wait(300);
+    expect(idle).toBe(0);
+    c.r.destroy();
+    await wait(400);
+    expect(idle).toBe(1);
+  });
+
+  it('does not hold the connection when that mode is off', async () => {
+    expect((await call('/alive')).status).toBe(204);
+  });
+});
+
+describe('choosing the browser for the app window', () => {
+  const env = { 'ProgramFiles(x86)': 'x86', ProgramFiles: 'pf', LOCALAPPDATA: 'local' };
+  const only = (...names) => (p) => names.some((n) => p.endsWith(n));
+
+  it('prefers the default browser, so saved favourites stay available', () => {
+    expect(mod.findAppBrowser({ progId: 'ChromeHTML', env, exists: only('chrome.exe', 'msedge.exe') })).toContain('chrome.exe');
+    expect(mod.findAppBrowser({ progId: 'MSEdgeHTM', env, exists: only('chrome.exe', 'msedge.exe') })).toContain('msedge.exe');
+  });
+
+  it('falls back to Edge, then Chrome, then none', () => {
+    expect(mod.findAppBrowser({ progId: 'FirefoxURL', env, exists: only('chrome.exe', 'msedge.exe') })).toContain('msedge.exe');
+    expect(mod.findAppBrowser({ progId: 'FirefoxURL', env, exists: only('chrome.exe') })).toContain('chrome.exe');
+    expect(mod.findAppBrowser({ progId: '', env, exists: () => false })).toBeNull();
+  });
+});
+
+describe('starting when the port is busy', () => {
+  it('announces (and so opens) the app only once', async () => {
+    const busy = [http.createServer(), http.createServer()];
+    const first = await listen(busy[0]);
+    await new Promise((r) => { busy[1].once('error', r); busy[1].listen(first + 1, '127.0.0.1', r); });
+    const child = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: String(first), IPTV_NO_BROWSER: '1', IPTV_CACHE_DIR: cacheDir } });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; });
+    await new Promise((r) => child.stdout.once('data', r));
+    await new Promise((r) => setTimeout(r, 300));
+    child.kill();
+    busy.forEach((b) => b.close());
+    expect(out.match(/is running at/g)).toHaveLength(1);
   });
 });
 

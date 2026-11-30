@@ -56,12 +56,36 @@ describe('App — login', () => {
     expect(JSON.parse(localStorage.getItem('iptv.cfg'))).toEqual({ host: 'http://prov:8080', user: 'demo', pass: 'demo' });
   });
 
-  it('auto-logs in from a saved session, and Logout clears it', async () => {
+  it('auto-logs in from a saved session; after Logout the login stays filled in but is not used', async () => {
     localStorage.setItem('iptv.cfg', JSON.stringify({ host: 'http://prov:8080', user: 'demo', pass: 'demo' }));
+    const { unmount } = render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Logout' }));
+    expect(await screen.findByLabelText('Password')).toHaveValue('demo');
+    unmount();
+    render(<App />); // next start: still on the sign-in screen
+    expect(await screen.findByLabelText('Username')).toHaveValue('demo');
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
+  });
+
+  it('with "Remember" unticked, keeps only the server address', async () => {
+    const { unmount } = render(<App />);
+    await userEvent.click(await screen.findByLabelText('Remember me'));
+    await login();
+    await screen.findByRole('button', { name: 'Logout' });
+    expect(localStorage.getItem('iptv.cfg')).toBeNull();
+    unmount();
     render(<App />);
-    expect(await screen.findByRole('button', { name: 'Logout' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Logout' }));
-    expect(await screen.findByRole('button', { name: 'Connect' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Server URL')).toHaveValue('http://prov:8080');
+    expect(screen.getByLabelText('Username')).toHaveValue('');
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(screen.getByLabelText('Remember me')).not.toBeChecked();
+  });
+
+  it('unticking "Remember" forgets the saved login straight away', async () => {
+    localStorage.setItem('iptv.cfg', JSON.stringify({ host: 'http://prov:8080', user: 'demo', pass: 'demo' }));
+    localStorage.setItem('iptv.signedout', '1');
+    render(<App />);
+    await userEvent.click(await screen.findByLabelText('Remember me'));
     expect(localStorage.getItem('iptv.cfg')).toBeNull();
   });
 });

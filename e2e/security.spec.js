@@ -31,10 +31,11 @@ test.describe('saved login is encrypted', () => {
     await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible(); // decrypted and logged in again
   });
 
-  test('Logout removes it', async ({ page }) => {
+  test('unticking Remember after Logout removes it', async ({ page }) => {
     await login(page);
     await page.getByRole('button', { name: 'Logout' }).click();
     await expect(page.getByRole('button', { name: 'Connect' })).toBeVisible();
+    await page.getByLabel('Remember me').uncheck();
     expect(await page.evaluate(() => localStorage.getItem('iptv.cfg'))).toBeNull();
   });
 });

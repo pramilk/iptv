@@ -73,3 +73,23 @@ export async function loadCfg() {
 }
 
 export const clearCfg = () => { try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ } };
+
+// The last server address is kept even when the username and password are not (encrypted the same way).
+const HOST_KEY = 'iptv.host';
+export async function saveHost(host) {
+  try { localStorage.setItem(HOST_KEY, JSON.stringify(canEncrypt() ? await encryptJson({ host }) : { host })); } catch { /* ignore */ }
+}
+export async function loadHost() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HOST_KEY));
+    return (raw?.v === 2 ? await decryptJson(raw) : raw)?.host || '';
+  } catch { return ''; }
+}
+
+// Preferences: whether to remember the login, and whether the user logged out (so don't sign in by itself).
+const flag = (key) => ({
+  get: () => { try { return localStorage.getItem(key) === '1'; } catch { return false; } },
+  set: (on) => { try { if (on) localStorage.setItem(key, '1'); else localStorage.removeItem(key); } catch { /* ignore */ } },
+});
+export const forgetLogin = flag('iptv.forget');
+export const signedOut = flag('iptv.signedout');

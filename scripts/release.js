@@ -2,6 +2,7 @@
 //   IPTV-Player.exe        the small starter
 //   IPTV-Player.exe.sha256
 //   IPTV-Player.zip       the same starter in a zip
+//   IPTV-Player.msi       the same starter as an installer (needs the .NET SDK)
 //   app-<version>.zip      the app (server.js + dist/)
 //   version.json           the signed update information
 // Usage: npm run release:build
@@ -9,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const lib = require('./release-lib');
 const { buildLauncher } = require('./build-launcher');
+const { buildMsi } = require('./build-msi');
 
 function buildRelease() {
   const version = require('../package.json').version;
@@ -40,6 +42,8 @@ function buildRelease() {
   manifest.launcher = { file: 'IPTV-Player.exe', sha256: exeSha, size: fs.statSync(path.join(out, 'IPTV-Player.exe')).size };
   const zipFile = path.join(out, 'IPTV-Player.zip');
   manifest.zip = { file: 'IPTV-Player.zip', sha256: lib.sha256File(zipFile), size: fs.statSync(zipFile).size };
+  const msiFile = buildMsi(exe, path.join(out, 'IPTV-Player.msi'));
+  manifest.msi = { file: 'IPTV-Player.msi', sha256: lib.sha256File(msiFile), size: fs.statSync(msiFile).size };
   fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify(manifest, null, 2) + '\n');
 
   console.log(`\nRelease ${version} is ready in build/release:`);

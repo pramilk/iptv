@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  IPTV-Player.msi: installs the same starter as the .exe download, for the current user only (no admin prompt),
+  with Start menu and desktop shortcuts and an entry under "Installed apps".
+  The starter keeps updating the app itself in %LOCALAPPDATA%\IPTV Player, so the starter is installed elsewhere.
+  Built by scripts/build-msi.js (WiX 5).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- UpgradeCode must never change: it is how a newer MSI replaces an older one. -->
+  <Package Name="IPTV Player" Manufacturer="IPTV Player" Version="$(Version)" Scope="perUser"
+           UpgradeCode="8F3C2A71-5D64-4B9E-9C1A-2E7B6D40F5A8">
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of IPTV Player is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="app.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="app.ico" />
+
+    <!--
+      Wizard: Welcome, Shortcuts, Ready to install, progress, Finished (with "start now").
+      It is WiX's standard WixUI_InstallDir set with the licence and folder pages replaced by the shortcuts page
+      (Order="5" makes these steps win over the standard ones).
+      A silent install (msiexec /qn) creates both shortcuts; pass DESKTOPSHORTCUT="" to leave one out.
+    -->
+    <Property Id="DESKTOPSHORTCUT" Value="1" Secure="yes" />
+    <Property Id="STARTMENUSHORTCUT" Value="1" Secure="yes" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <ui:WixUI Id="WixUI_InstallDir" />
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Start IPTV Player now" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="LaunchApp" FileRef="StarterExe" ExeCommand="" Return="asyncNoWait" />
+
+    <UI>
+      <Dialog Id="ShortcutsDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Shortcuts" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="Choose where to put shortcuts to [ProductName]." />
+        <Control Id="Folder" Type="Text" X="20" Y="60" Width="330" Height="30" NoPrefix="yes" Text="[ProductName] will be installed for your Windows account only, in [INSTALLFOLDER]" />
+        <Control Id="Desktop" Type="CheckBox" X="20" Y="105" Width="330" Height="17" Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Create a &amp;desktop shortcut" />
+        <Control Id="StartMenu" Type="CheckBox" X="20" Y="128" Width="330" Height="17" Property="STARTMENUSHORTCUT" CheckBoxValue="1" Text="Add to the &amp;Start menu" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Next">
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="ShortcutsDlg" Order="5" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="ShortcutsDlg" Order="5" Condition="NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApp" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="IPTV Player" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Main">
+      <!-- per-user components are tracked by a registry value (Windows Installer rule ICE38) -->
+      <Component Id="Starter" Directory="INSTALLFOLDER" Guid="2D7A9E14-6B3C-4F58-A1D2-8C5E9B047F36">
+        <File Id="StarterExe" Source="$(Exe)" Name="IPTV-Player.exe" />
+        <RegistryValue Root="HKCU" Key="Software\IPTV Player" Name="starter" Value="1" Type="integer" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />
+      </Component>
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Condition="STARTMENUSHORTCUT">
+        <Shortcut Id="StartMenu" Name="IPTV Player" Target="[INSTALLFOLDER]IPTV-Player.exe" WorkingDirectory="INSTALLFOLDER" Icon="app.ico" />
+        <RegistryValue Root="HKCU" Key="Software\IPTV Player" Name="startMenu" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+      <Component Id="DesktopShortcut" Directory="DesktopFolder" Condition="DESKTOPSHORTCUT">
+        <Shortcut Id="Desktop" Name="IPTV Player" Target="[INSTALLFOLDER]IPTV-Player.exe" WorkingDirectory="INSTALLFOLDER" Icon="app.ico" />
+        <RegistryValue Root="HKCU" Key="Software\IPTV Player" Name="desktop" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

@@ -24,7 +24,7 @@ const net = require('net');
 const dns = require('dns');
 const zlib = require('zlib');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const { URL } = require('url');
 
 // When packaged as a single executable (Node SEA) the app's files live inside the .exe instead of ./dist.
@@ -40,6 +40,7 @@ const MAX_REDIRECTS = 5;
 const IMG_MAX = 8 * 1024 * 1024;
 const IMG_TTL = 7 * 24 * 3600 * 1000;
 const CACHE_MAX = 200 * 1024 * 1024;
+const CLOSE_GRACE = 5000; // long enough for a page reload to reconnect
 const ALLOWED_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', ...(process.env.ALLOWED_HOSTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)]);
 
 const CSP = [
@@ -98,7 +99,7 @@ async function hostIsPrivate(hostname) {
 }
 
 // ---------------------------------------------------------------- the server
-function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'), cacheDir } = {}) {
+function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'), cacheDir, onIdle, closeGrace = CLOSE_GRACE } = {}) {
   cacheDir ||= process.env.IPTV_CACHE_DIR
     || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.cache'), 'iptv-player', 'cache');
   const providers = new Set();   // host:port the user logged in with
@@ -280,6 +281,21 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
     body.pipe(res);
   }
 
+  // ---- is the app's window still open? Each open page holds one of these connections.
+  let openPages = 0;
+  let idleTimer;
+  function alive(res) {
+    if (!onIdle) return send(res, 204);
+    openPages += 1;
+    clearTimeout(idleTimer);
+    res.writeHead(200, { ...BASE_HEADERS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+    res.write('retry: 1000\n\n');
+    res.on('close', () => {
+      openPages -= 1;
+      if (!openPages) idleTimer = setTimeout(onIdle, closeGrace);
+    });
+  }
+
   // ---- static files
   function serveStatic(req, res, u) {
     let rel;
@@ -305,6 +321,7 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
     const why = rejectReason(req);
     if (why) return send(res, why === 'method not allowed' ? 405 : 403, 'Forbidden: ' + why);
     const u = new URL(req.url, 'http://localhost');
+    if (u.pathname === '/alive') return alive(res);
     if (u.pathname === '/p') {
       return handleProxy(req, res, u).catch((e) => send(res, 502, 'proxy error: ' + e.message));
     }
@@ -312,12 +329,51 @@ function createApp({ dist = process.env.IPTV_DIST || path.join(__dirname, 'dist'
   });
 }
 
-const server = createApp();
+// When this program opens the window itself, closing that window also quits it.
+const OPENS_WINDOW = (IS_SEA || process.env.IPTV_OPEN_BROWSER === '1') && process.env.IPTV_NO_BROWSER !== '1';
+const server = createApp({
+  onIdle: OPENS_WINDOW ? () => { console.log('The window was closed. Goodbye.'); process.exit(0); } : null,
+});
+
+// A Chromium browser that can show the app in its own window (no tabs or address bar). The default browser is
+// preferred, because favourites and history are stored in the browser; otherwise Edge (part of Windows), then Chrome.
+const APP_BROWSERS = {
+  chrome: ['Google', 'Chrome', 'Application', 'chrome.exe'],
+  edge: ['Microsoft', 'Edge', 'Application', 'msedge.exe'],
+  brave: ['BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'],
+};
+function defaultBrowserId() {
+  try {
+    const key = String.raw`HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice`;
+    const out = execFileSync('reg', ['query', key, '/v', 'ProgId'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    return /ProgId\s+REG_SZ\s+(\S+)/.exec(out)?.[1] || '';
+  } catch { return ''; }
+}
+function findAppBrowser({ progId = defaultBrowserId(), env = process.env, exists = fs.existsSync } = {}) {
+  const preferred = /^Chrome/i.test(progId) ? 'chrome' : /^Brave/i.test(progId) ? 'brave' : 'edge';
+  const roots = [env['ProgramFiles(x86)'], env.ProgramFiles, env.LOCALAPPDATA].filter(Boolean);
+  for (const name of new Set([preferred, 'edge', 'chrome'])) {
+    for (const root of roots) {
+      const exe = path.win32.join(root, ...APP_BROWSERS[name]);
+      if (exists(exe)) return exe;
+    }
+  }
+  return null;
+}
 
 function openBrowser(url) {
   const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* the address is printed anyway */ }
+  launch(cmd, args);
+}
+function launch(cmd, args, onError = () => {}) {
+  try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', onError).unref(); } catch { onError(); }
+}
+// Own window if possible, else a normal browser tab (the address is printed anyway).
+function openWindow(url) {
+  const exe = process.platform === 'win32' ? findAppBrowser() : null;
+  if (exe) launch(exe, [`--app=${url}`], () => openBrowser(url));
+  else openBrowser(url);
 }
 
 // Listen on the first free port from PORT upwards (so a second copy, or another program, doesn't block it).
@@ -330,17 +386,21 @@ function start() {
       console.error('Could not start the server:', e.message);
       process.exit(1);
     });
-    server.once('listening', () => {
-      const url = `http://localhost:${port}`;
-      console.log(`IPTV Player is running at ${url}`);
-      if (IS_SEA) console.log('Keep this window open while you watch. Close it (or press Ctrl+C) to quit.');
-      if ((IS_SEA || process.env.IPTV_OPEN_BROWSER === '1') && process.env.IPTV_NO_BROWSER !== '1') openBrowser(url);
-    });
     server.listen(port, '127.0.0.1');
   };
+  // registered once, not per attempt: otherwise every busy port tried would open one more window
+  server.once('listening', () => {
+    const url = `http://localhost:${port}`;
+    console.log(`IPTV Player is running at ${url}`);
+    if (OPENS_WINDOW) {
+      console.log('Closing the player window quits the program (or press Ctrl+C here).');
+      openWindow(url);
+    }
+  });
   attempt();
 }
 if (require.main === module || IS_SEA) start();
 module.exports = server;
 module.exports.createApp = createApp;
 module.exports.isPrivateIp = isPrivateIp;
+module.exports.findAppBrowser = findAppBrowser;

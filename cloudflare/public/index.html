@@ -29,7 +29,7 @@
   "operatingSystem": "Windows 10, Windows 11",
   "description": "A fast, tidy player for your own IPTV subscription. Live TV with a TV guide, movies, series, profiles and parental controls. Free download for Windows.",
   "url": "https://iptv-player-4do.pages.dev/",
-  "downloadUrl": "https://iptv-player-4do.pages.dev/download/IPTV-Player.exe",
+  "downloadUrl": "https://github.com/pramilk/iptv/releases/latest/download/IPTV-Player.exe",
   "image": "https://iptv-player-4do.pages.dev/icon-512.png",
   "offers": {
     "@type": "Offer",
@@ -62,19 +62,25 @@
 
       <div class="download">
         <div class="btns">
-          <a class="btn" id="dl" href="/download/IPTV-Player.exe" download>
+          <a class="btn" id="dl" href="https://github.com/pramilk/iptv/releases/latest/download/IPTV-Player.exe" download>
             <span class="btn-main">Download .exe</span>
             <span class="btn-sub" id="dl-meta">Windows 10 / 11 · 64-bit</span>
             <span class="btn-sub">Single file. Double-click to run.</span>
           </a>
-          <a class="btn" id="dl-zip" href="/download/IPTV-Player.zip" download>
+          <a class="btn" id="dl-zip" href="https://github.com/pramilk/iptv/releases/latest/download/IPTV-Player.zip" download>
             <span class="btn-main">Download .zip</span>
             <span class="btn-sub" id="dl-zip-meta">Windows 10 / 11 · 64-bit</span>
             <span class="btn-sub">Same app. Use this if the .exe is blocked.</span>
           </a>
+          <a class="btn" id="dl-msi" href="https://github.com/pramilk/iptv/releases/latest/download/IPTV-Player.msi" download>
+            <span class="btn-main">Download .msi</span>
+            <span class="btn-sub" id="dl-msi-meta">Windows 10 / 11 · 64-bit</span>
+            <span class="btn-sub">Installer. Adds shortcuts and uninstall.</span>
+          </a>
         </div>
-        <p class="small muted">Free. No account and no installer. A tiny starter that sets everything up for you. Both downloads contain the same <code>IPTV-Player.exe</code>.</p>
+        <p class="small muted">Free, no account needed. All three downloads contain the same tiny starter, <code>IPTV-Player.exe</code>, which sets everything up for you.</p>
         <p class="small muted"><strong>Using the .zip:</strong> right-click the downloaded file, choose <strong>Extract All</strong>, then open <code>IPTV-Player.exe</code> from the new folder. If Windows still warns, right-click the .exe, choose <strong>Properties</strong>, tick <strong>Unblock</strong> and click OK.</p>
+        <p class="small muted"><strong>Using the .msi:</strong> double-click it to install for your own Windows account (no administrator password), then open <strong>IPTV Player</strong> from the Start menu or desktop. Remove it from Settings, under Apps. Windows may show the same warning as for the .exe.</p>
       </div>
 
       <div class="need">
@@ -132,7 +138,7 @@
       <h2>How to install</h2>
       <ol>
         <li><strong>Download</strong> <code>IPTV-Player.exe</code> using the button above.</li>
-        <li><strong>Double-click it.</strong> The first time, it downloads what it needs (about 37 MB, once) and checks it is genuine. Then a window opens and your browser opens the player. Keep that window open while you watch.</li>
+        <li><strong>Double-click it.</strong> The first time, it downloads what it needs (about 37 MB, once) and checks it is genuine. Then a window opens and the player opens in its own window. Closing the player window quits the program.</li>
         <li><strong>Sign in</strong> with the Xtream Codes server URL, username and password from your IPTV provider (see "What you need to sign in" above).</li>
       </ol>
       <div class="note">
@@ -175,8 +181,8 @@
       <details><summary>What kind of login does it need? Does it work with M3U playlists?</summary><p>It needs an <strong>Xtream Codes</strong> login: a server URL, a username and a password. M3U playlist links and files are not supported. Most providers that sell M3U links also offer the Xtream Codes details, so ask yours.</p></details>
       <details><summary>Does it include channels or playlists?</summary><p>No. IPTV Player is only a player. It contains no channels, playlists or provider, and it is not affiliated with any IPTV service. You sign in with your own subscription and are responsible for having the right to view what you watch.</p></details>
       <details><summary>Where is my password stored?</summary><p>Only on your own computer, encrypted. It is sent only to your own IPTV provider, through the small local server built into the program.</p></details>
-      <details><summary>Does it collect any data?</summary><p>No accounts, analytics or telemetry. On start-up the starter asks this website for the latest version (so Cloudflare sees your IP address), and the first time it downloads Node.js from nodejs.org. The optional recommendations feature uses your own free TMDB key and sends the titles you open to TMDB. Trailers play from YouTube when you choose to watch them. This website is served by Cloudflare, which keeps ordinary server logs.</p></details>
-      <details><summary>How do I quit?</summary><p>Close the window that opened with the program (or press Ctrl+C in it).</p></details>
+      <details><summary>Does it collect any data?</summary><p>No accounts, analytics or telemetry. On start-up the starter asks this website for the latest version (so Cloudflare sees your IP address), and the first time it downloads Node.js from nodejs.org. The optional recommendations feature uses your own free TMDB key and sends the titles you open to TMDB. Trailers play from YouTube when you choose to watch them. This website is served by Cloudflare and the downloads come from GitHub; both keep ordinary server logs.</p></details>
+      <details><summary>How do I quit?</summary><p>Close the player window. The program stops by itself a few seconds later.</p></details>
       <details><summary>Mac, Linux, Android or iPhone?</summary><p>Not yet. This release is for Windows only.</p></details>
       <details><summary>How do I update?</summary><p>You don't have to. Each time you start it, the starter checks this website for a newer version, verifies it, and installs it. Your settings, favourites and history carry over.</p></details>
       <details><summary>Is it safe?</summary><p>Updates are digitally signed. The starter only installs one that carries a valid signature, matches its checksum, and is newer than what you have; anything else is ignored. The Node.js runtime it downloads is checked against a fixed checksum. Everything is installed in your own user folder (<code>%LOCALAPPDATA%\IPTV Player</code>) and never needs administrator rights. To remove it, delete that folder and the starter file.</p></details>
@@ -186,7 +192,7 @@
   <footer>
     <p><span id="ver">IPTV Player</span> · <span id="date"></span></p>
     <p class="small muted">IPTV Player is an independent project and is not affiliated with any IPTV provider. It does not provide, host or link to any content. Screenshots show made-up titles and channels. Any resemblance to real ones is coincidental.</p>
-    <p class="small muted">"Xtream Codes", "TMDB", "YouTube", "Node.js" and "Cloudflare" are trademarks of their respective owners and are used only to describe compatibility. This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="/licenses.txt">Open-source licences</a>.</p>
+    <p class="small muted">"Xtream Codes", "TMDB", "YouTube", "Node.js", "GitHub" and "Cloudflare" are trademarks of their respective owners and are used only to describe compatibility. This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="/licenses.txt">Open-source licences</a>.</p>
   </footer>
 
   <script src="/app.js"></script>
