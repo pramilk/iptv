@@ -24,14 +24,14 @@ describe('sign-in with a playlist', () => {
     toPlaylist();
     const menu = screen.getByLabelText('Saved playlists');
     expect(menu).not.toHaveTextContent('secret'); // tokens are not shown
-    type('Saved playlists', saved[1]);
-    expect(screen.getByLabelText('Playlist URL')).toHaveValue(saved[1]);
-    connect();
-    await waitFor(() => expect(onConnect).toHaveBeenCalledWith({ type: 'm3u', url: saved[1] }, true));
     type('Saved playlists', saved[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
     await waitFor(() => expect(onRemovePlaylist).toHaveBeenCalledWith(saved[0]));
     expect(screen.getByLabelText('Playlist URL')).toHaveValue('');
+    type('Saved playlists', saved[1]);
+    expect(screen.getByLabelText('Playlist URL')).toHaveValue(saved[1]);
+    connect();
+    await waitFor(() => expect(onConnect).toHaveBeenCalledWith({ type: 'm3u', url: saved[1] }, true));
   });
 
   it('connects to a typed address, and rejects one that is not a web address', async () => {

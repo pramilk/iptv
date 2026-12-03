@@ -12,6 +12,7 @@ const rawKey = async () => new Promise((res) => {
 const deleteKeyDb = () => new Promise((res) => { const r = indexedDB.deleteDatabase('iptv-keys'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
 
 beforeEach(() => {
+  vi.unstubAllGlobals(); // one test takes IndexedDB away
   Object.keys(store).forEach((k) => delete store[k]);
   vi.stubGlobal('localStorage', {
     getItem: (k) => (k in store ? store[k] : null),
