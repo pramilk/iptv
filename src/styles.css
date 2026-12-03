@@ -19,6 +19,7 @@ button:disabled{opacity:.6;cursor:wait}
 .login label.check{flex-direction:row;align-items:center;cursor:pointer}
 .login select{background:var(--p);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:9px 12px;font:inherit}
 .login-modes{display:flex;gap:6px}.login-modes button{flex:1}
+.saved-playlists{display:flex;flex-direction:column;gap:6px}.saved-playlists button{align-self:flex-start}
 .error{background:#4a1d22;color:#ff9aa5;padding:8px 10px;border-radius:8px}
 
 .app{height:100%;display:flex;flex-direction:column}

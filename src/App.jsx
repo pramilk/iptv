@@ -7,7 +7,7 @@ import Settings from './components/Settings.jsx';
 import Profiles from './components/Profiles.jsx';
 import PinDialog from './components/PinDialog.jsx';
 import AskDialog from './components/AskDialog.jsx';
-import { saveCfg, loadCfg, loadSources, clearCfg, saveHost, loadHost, forgetLogin, signedOut } from './secure.js';
+import { saveCfg, loadCfg, loadSources, clearCfg, saveHost, loadHost, forgetLogin, signedOut, loadPlaylists, forgetPlaylist } from './secure.js';
 import { getKey } from './tmdb.js';
 
 const TABS = [['home', 'Home'], ['vod', 'Movies'], ['series', 'Series'], ['live', 'Live TV'], ['fav', 'My List']];
@@ -22,6 +22,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [savedCfg, setSavedCfg] = useState(null); // prefill for the login form
   const [sources, setSources] = useState({}); // the remembered login of each kind, for the same form
+  const [playlists, setPlaylists] = useState([]); // every playlist address remembered, most recent first
   const [switching, setSwitching] = useState(false); // signed in, and choosing another source
   const [tmdbKey, setTmdbKey] = useState(() => getKey());
   const [showSettings, setShowSettings] = useState(false);
@@ -153,6 +154,7 @@ export default function App() {
     // what the form shows after Logout (a playlist address may hold a token, so it is not kept unless asked)
     setSavedCfg(remember ? cfg : cfg.type === 'm3u' ? { type: 'm3u' } : { host: cfg.host });
     setSources(await loadSources());
+    setPlaylists(await loadPlaylists());
     setTab(cfg.type === 'm3u' ? 'live' : 'home');
     setSession({ cfg, info: r.user_info });
     setSwitching(false);
@@ -163,6 +165,7 @@ export default function App() {
       const saved = await loadCfg();
       setSavedCfg(saved || { host: await loadHost() });
       setSources(await loadSources());
+      setPlaylists(await loadPlaylists());
       if (saved && !signedOut.get()) await connect(saved).catch(() => {});
     })().finally(() => setReady(true));
   }, [connect]);
@@ -183,13 +186,15 @@ export default function App() {
     setFavs((p) => { const n = { ...p }; if (n[id]) delete n[id]; else n[id] = type; save('iptv.favs', n); return n; });
   };
 
-  const forget = () => { forgetLogin.set(true); clearCfg(); };
+  const forget = () => { forgetLogin.set(true); clearCfg(); setPlaylists([]); };
+  const removePlaylist = async (url) => { setPlaylists(await forgetPlaylist(url)); setSources(await loadSources()); };
   // a remembered login stays filled in on the sign-in screen, but is not used until Connect is pressed
   const logout = () => { signedOut.set(true); clearMem(); setSession(null); setData({}); };
   // Choosing another source keeps this one signed in until the new one connects (or Cancel is pressed).
   const switchSource = async () => {
     if (kidsLock && !(await verifyPin(kidsLock, 'Switch source', `Enter the PIN for ${me.name}`))) return;
     setSources(await loadSources());
+    setPlaylists(await loadPlaylists());
     setSwitching(true);
   };
   const refreshCatalogue = async () => {
@@ -202,7 +207,7 @@ export default function App() {
     // switching offers the other kind first; the form keeps both filled in
     const kind = switching ? (session.cfg.type === 'm3u' ? 'xtream' : 'm3u') : savedCfg?.type || 'xtream';
     const initial = { ...sources.xtream, ...sources.m3u, ...(switching ? {} : savedCfg), type: kind };
-    return <Login onConnect={connect} onForget={forget} onCancel={switching ? () => setSwitching(false) : undefined} initial={initial} initialRemember={!forgetLogin.get()} />;
+    return <Login onConnect={connect} onForget={forget} onCancel={switching ? () => setSwitching(false) : undefined} initial={initial} initialRemember={!forgetLogin.get()} playlists={playlists} onRemovePlaylist={removePlaylist} />;
   }
 
   const exp = session.info.exp_date ? new Date(session.info.exp_date * 1000).toLocaleDateString() : null;

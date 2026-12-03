@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { parseM3U, xtreamFromLink, PUBLIC_PLAYLISTS } from '../playlist.js';
+import { parseM3U, xtreamFromLink } from '../playlist.js';
 import { api, setCfg, loadSection, liveUrl, getEpg, clearMem, clearCatalogue } from '../api.js';
 
 const M3U = `#EXTM3U
@@ -56,9 +56,6 @@ describe('M3U parsing', () => {
     expect(list('a')).toEqual(list('b'));
     expect(new Set(list('a')).size).toBe(2);
     expect(list('a')[0]).not.toContain(':');
-  });
-  it('offers only https public lists', () => {
-    for (const [name, url] of PUBLIC_PLAYLISTS) { expect(name).toBeTruthy(); expect(url).toMatch(/^https:\/\/.+\.m3u8?$/); }
   });
 });
 

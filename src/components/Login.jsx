@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { xtreamFromLink, PUBLIC_PLAYLISTS } from '../playlist.js';
+import { xtreamFromLink } from '../playlist.js';
 
 const isWebAddress = (s) => /^https?:\/\/[^/\s]+/i.test(s);
+// how a saved address is shown in the menu: without its query, which may hold a token
+const shortName = (url) => { try { const u = new URL(url); return u.host + u.pathname; } catch { return url; } };
 
-export default function Login({ onConnect, onForget, onCancel, initial, initialRemember = true }) {
+export default function Login({ onConnect, onForget, onCancel, initial, initialRemember = true, playlists = [], onRemovePlaylist }) {
   const [mode, setMode] = useState(initial?.type === 'm3u' ? 'm3u' : 'xtream');
   const [f, setF] = useState({ host: '', user: '', pass: '', url: '', ...initial });
   const [remember, setRemember] = useState(initialRemember);
@@ -21,7 +23,8 @@ export default function Login({ onConnect, onForget, onCancel, initial, initialR
     if (!isWebAddress(url)) throw new Error('Enter an address that starts with http:// or https://');
     return xtreamFromLink(url) || { type: 'm3u', url };
   };
-  const chosen = PUBLIC_PLAYLISTS.some(([, url]) => url === f.url) ? f.url : '';
+  const chosen = playlists.includes(f.url) ? f.url : '';
+  const removeChosen = async () => { await onRemovePlaylist?.(chosen); setF({ ...f, url: '' }); };
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
     try { await onConnect(details(), remember); }
@@ -45,15 +48,19 @@ export default function Login({ onConnect, onForget, onCancel, initial, initialR
           </>
         ) : (
           <>
-            <p className="muted">Pick a free public list, or enter your own playlist address</p>
-            <label>Free public playlists
-              <select value={chosen} onChange={set('url')}>
-                <option value="">My own address</option>
-                {PUBLIC_PLAYLISTS.map(([name, url]) => <option key={url} value={url}>{name}</option>)}
-              </select>
-            </label>
+            <p className="muted">{playlists.length ? 'Pick a saved playlist, or enter a new address' : 'Enter your playlist address'}</p>
+            {playlists.length > 0 && (
+              <div className="saved-playlists">
+                <label>Saved playlists
+                  <select value={chosen} onChange={set('url')}>
+                    <option value="">New address</option>
+                    {playlists.map((url) => <option key={url} value={url}>{shortName(url)}</option>)}
+                  </select>
+                </label>
+                {chosen && onRemovePlaylist && <button type="button" onClick={removeChosen} disabled={busy}>Remove from list</button>}
+              </div>
+            )}
             <label>Playlist URL<input value={f.url} onChange={set('url')} placeholder="http://server/playlist.m3u" required spellCheck={false} /></label>
-            {chosen && <p className="muted small">This list is maintained by others, not by this app. Some channels are offline or region-locked. Make sure you may watch them where you are.</p>}
           </>
         )}
         <label className="check"><input type="checkbox" checked={remember} onChange={toggleRemember} />Remember me</label>

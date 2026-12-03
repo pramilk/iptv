@@ -29,9 +29,9 @@ watched**. They stay to hand only if you favourite them.
 
 ## M3U playlists
 
-Choose **M3U playlist** on the sign-in screen, then enter a playlist address or pick one of the free public lists
-([iptv-org](https://github.com/iptv-org/iptv), [Free-TV](https://github.com/Free-TV/IPTV)). Others maintain those
-lists: many channels are offline or region-locked, and you are responsible for having the right to watch them.
+Choose **M3U playlist** on the sign-in screen, then enter your playlist's address. The app does not come with any
+playlists. With **Remember me** ticked, every playlist you connect to is kept (encrypted) in a **Saved playlists** menu
+for next time, and **Remove from list** takes one out. You are responsible for having the right to watch what you play.
 **Switch source** in the top bar moves between a playlist and an Xtream login without signing out.
 
 - Everything in a playlist appears under Live TV. There are no Movies or Series pages and no TV guide.
@@ -111,8 +111,7 @@ The local server is hardened because it is a proxy:
 The app is built on [React](https://react.dev) (MIT), [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0) and
 [Node.js](https://nodejs.org) (MIT). Building and testing use [Vite](https://vite.dev), [Vitest](https://vitest.dev),
 [Playwright](https://playwright.dev), [Testing Library](https://testing-library.com),
-[WiX Toolset](https://wixtoolset.org) and a few smaller tools. The public playlists on the sign-in screen come from
-[iptv-org](https://github.com/iptv-org/iptv) and [Free-TV](https://github.com/Free-TV/IPTV).
+[WiX Toolset](https://wixtoolset.org) and a few smaller tools.
 
 The full list is on the [About page](https://iptv-player-4do.pages.dev/about), and the licences of what ships with the
 app are in [licenses.txt](cloudflare/public/licenses.txt).

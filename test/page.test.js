@@ -71,7 +71,7 @@ describe('download page', () => {
   it('keeps the disclaimer that it provides no content', () => {
     expect(html).toMatch(/not affiliated with any IPTV provider/i);
     expect(html).toMatch(/does not provide or host any content/i);
-    expect(html).toMatch(/links to public playlists maintained by others/i);
+    expect(html).toMatch(/includes no playlists/i);
   });
 });
 

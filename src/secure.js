@@ -64,6 +64,43 @@ export async function saveCfg(cfg) {
     localStorage.setItem(LS_KEY, text);
     localStorage.setItem(kindKey(cfg.type === 'm3u' ? 'm3u' : 'xtream'), text);
   } catch { /* ignore */ }
+  if (cfg.type === 'm3u' && cfg.url) await rememberPlaylist(cfg.url);
+}
+
+// Every playlist address the user has connected to, most recent first (encrypted the same way, since
+// an address may carry an access token).
+const PLAYLISTS_KEY = 'iptv.playlists';
+const MAX_PLAYLISTS = 20;
+async function storePlaylists(urls) {
+  try {
+    localStorage.setItem(PLAYLISTS_KEY, JSON.stringify(canEncrypt() ? await encryptJson({ urls }) : { urls }));
+  } catch { /* ignore */ }
+  return urls;
+}
+export async function loadPlaylists() {
+  let urls = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(PLAYLISTS_KEY));
+    const got = (raw?.v === 2 ? await decryptJson(raw) : raw)?.urls;
+    if (Array.isArray(got)) urls = got.filter((u) => typeof u === 'string' && u);
+  } catch { /* none, or unreadable */ }
+  if (!urls.length) { // a playlist remembered before there was a list
+    const m3u = await loadCfg(kindKey('m3u'));
+    if (m3u?.url) urls = [m3u.url];
+  }
+  return urls;
+}
+export async function rememberPlaylist(url) {
+  const urls = (await loadPlaylists()).filter((u) => u !== url);
+  return storePlaylists([url, ...urls].slice(0, MAX_PLAYLISTS));
+}
+export async function forgetPlaylist(url) {
+  const urls = (await loadPlaylists()).filter((u) => u !== url);
+  // a remembered login for this same address would otherwise bring it back
+  for (const key of [kindKey('m3u'), LS_KEY]) {
+    if ((await loadCfg(key))?.url === url) try { localStorage.removeItem(key); } catch { /* ignore */ }
+  }
+  return storePlaylists(urls);
 }
 
 // → { host, user, pass }, { type: 'm3u', url } or null. Plain-text logins saved by older versions are upgraded on first read.
@@ -92,7 +129,7 @@ export async function loadSources() {
 }
 
 export const clearCfg = () => {
-  try { [LS_KEY, ...KINDS.map(kindKey)].forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+  try { [LS_KEY, PLAYLISTS_KEY, ...KINDS.map(kindKey)].forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
 };
 
 // The last server address is kept even when the username and password are not (encrypted the same way).

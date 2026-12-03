@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { saveCfg, loadCfg, clearCfg, encryptJson, decryptJson, canEncrypt } from '../secure.js';
+import { saveCfg, loadCfg, clearCfg, encryptJson, decryptJson, canEncrypt, loadPlaylists, forgetPlaylist, loadSources } from '../secure.js';
 
 // The saved login is stored encrypted (AES-GCM, non-extractable key in IndexedDB), not as plain text.
 const cfg = { host: 'http://prov.example:8080', user: 'alice', pass: 'sup3r-secret-pass' };
@@ -96,5 +96,42 @@ describe('encrypted login storage', () => {
     clearCfg();
     expect(store['iptv.cfg']).toBeUndefined();
     expect(await loadCfg()).toBeNull();
+  });
+});
+
+describe('remembered playlists', () => {
+  const a = 'http://a.example/one.m3u?token=secret';
+  const b = 'http://b.example/two.m3u';
+
+  it('keeps every playlist connected to, most recent first, without duplicates', async () => {
+    expect(await loadPlaylists()).toEqual([]);
+    await saveCfg({ type: 'm3u', url: a });
+    await saveCfg({ type: 'm3u', url: b });
+    await saveCfg(cfg); // an Xtream login is not a playlist
+    await saveCfg({ type: 'm3u', url: a });
+    expect(await loadPlaylists()).toEqual([a, b]);
+    expect(store['iptv.playlists']).not.toContain('secret'); // encrypted
+  });
+
+  it('removes one, and a removed address does not come back as the remembered playlist', async () => {
+    await saveCfg({ type: 'm3u', url: b });
+    await saveCfg({ type: 'm3u', url: a });
+    expect(await forgetPlaylist(a)).toEqual([b]);
+    expect(await loadPlaylists()).toEqual([b]);
+    expect((await loadSources()).m3u).toBeNull();
+    expect(await loadCfg()).toBeNull();
+    expect(await forgetPlaylist(b)).toEqual([]);
+    expect(await loadPlaylists()).toEqual([]);
+  });
+
+  it('includes a playlist remembered by an older version', async () => {
+    store['iptv.cfg.m3u'] = JSON.stringify({ type: 'm3u', url: b });
+    expect(await loadPlaylists()).toEqual([b]);
+  });
+
+  it('clearCfg forgets them all', async () => {
+    await saveCfg({ type: 'm3u', url: a });
+    clearCfg();
+    expect(await loadPlaylists()).toEqual([]);
   });
 });

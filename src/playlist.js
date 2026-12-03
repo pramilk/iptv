@@ -5,18 +5,6 @@
 // playlist addresses often carry access tokens.
 import { isMatureText } from './filters.js';
 
-// Free lists of publicly available channels, offered on the sign-in screen. Other people maintain them.
-const IPTV_ORG = 'https://iptv-org.github.io/iptv';
-export const PUBLIC_PLAYLISTS = [
-  ['India', `${IPTV_ORG}/countries/in.m3u`],
-  ['Hindi', `${IPTV_ORG}/languages/hin.m3u`],
-  ['United States', `${IPTV_ORG}/countries/us.m3u`],
-  ['English', `${IPTV_ORG}/languages/eng.m3u`],
-  ['News', `${IPTV_ORG}/categories/news.m3u`],
-  ['All channels (large)', `${IPTV_ORG}/index.m3u`],
-  ['Free-TV, all countries', 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8'],
-];
-
 // A link such as http://host/get.php?username=u&password=p is an Xtream Codes login in disguise.
 export function xtreamFromLink(link) {
   let u;

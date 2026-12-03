@@ -76,3 +76,23 @@ test('a source that fails to connect leaves the current one working', async ({ p
   await page.locator('.card').filter({ hasText: 'Playlist Sports' }).click();
   expect((await stream).status()).toBe(200);
 });
+
+test('remembers every playlist used, and one can be removed from the list', async ({ page }) => {
+  const OTHER = `${LIST}?copy=2`;
+  await openPlaylist(page);
+  await press(page, 'Switch source');
+  await press(page, 'M3U playlist');
+  await page.getByLabel('Playlist URL').fill(OTHER);
+  await press(page, 'Connect');
+  await expect(titles(page)).toHaveCount(2);
+
+  await press(page, 'Logout');
+  const saved = page.getByLabel('Saved playlists');
+  await expect(saved.locator('option')).toHaveText(['New address', '127.0.0.1:4010/list.m3u', '127.0.0.1:4010/list.m3u']);
+  await saved.selectOption(LIST);
+  await expect(page.getByLabel('Playlist URL')).toHaveValue(LIST);
+  await press(page, 'Remove from list');
+  await expect(saved.locator('option')).toHaveCount(2);
+  await page.reload();
+  await expect(page.getByLabel('Saved playlists').locator('option')).toHaveCount(2);
+});
