@@ -41,7 +41,7 @@ export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdb
     return () => { dead = true; };
   }, [info, tmdbKey, type, x]);
 
-  // IMDb score, and a fallback age certificate (from OMDb)
+  // other scores and awards, plus age certificate and details where the provider has none (from OMDb)
   useEffect(() => {
     if (!ratingsOn) return undefined;
     let dead = false;
@@ -53,7 +53,9 @@ export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdb
 
   const i = info?.info || {};
   const img = i.movie_image || i.cover || itemImg(x);
-  const plot = i.plot || i.description || '';
+  const plot = i.plot || i.description || omdb?.plot || '';
+  const cast = i.cast || omdb?.actors;
+  const director = i.director || omdb?.director;
   const seasons = Object.keys(info?.episodes || {});
   const eps = (info?.episodes || {})[season] || [];
   // every episode in order, each linked to the one after it (used for "play next")
@@ -63,7 +65,8 @@ export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdb
   queue.forEach((p, i) => { p.next = queue[i + 1] || null; });
   const saved = load('iptv.pos', {});
   const tid = trailerId(i.youtube_trailer || x.youtube_trailer);
-  const meta = [i.releasedate || i.releaseDate, i.genre, i.duration, i.rating && `★ ${i.rating}`, omdb?.imdb && `IMDb ${omdb.imdb}`].filter(Boolean).join(' · ');
+  const meta = [i.releasedate || i.releaseDate, i.genre || omdb?.genre, i.duration || omdb?.runtime, i.rating && `★ ${i.rating}`,
+    omdb?.imdb && `IMDb ${omdb.imdb}`, omdb?.rt && `Rotten Tomatoes ${omdb.rt}`, omdb?.metacritic && `Metacritic ${omdb.metacritic}`].filter(Boolean).join(' · ');
 
   return (
     <div className="modal" onClick={onClose}>
@@ -75,7 +78,9 @@ export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdb
             <h2>{x.name}</h2>
             <div className="muted small">{cert && <span className="cert">{cert}</span>}{meta}</div>
             <p>{info ? plot || 'No description available.' : 'Loading…'}</p>
-            {i.cast && <p className="muted small">Cast: {i.cast}</p>}
+            {director && <p className="muted small">Director: {director}</p>}
+            {cast && <p className="muted small">Cast: {cast}</p>}
+            {omdb?.awards && <p className="muted small">🏆 {omdb.awards}</p>}
             {tid && <button className="trailer" onClick={() => setTrailer((t) => !t)}>{trailer ? '✕ Hide trailer' : '🎬 Trailer'}</button>}
             {blocked && <p className="blocked">🔒 Blocked by parental controls ({cert})</p>}
             {type === 'vod' && !blocked && (

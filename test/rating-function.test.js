@@ -47,6 +47,37 @@ describe('/api/rating', () => {
     vi.useRealTimers();
   });
 
+  const full = {
+    Response: 'True', Rated: 'R', imdbRating: '8.3', Metascore: '76', Awards: '15 wins', Director: 'Michael Mann',
+    Actors: 'Al Pacino', Runtime: '170 min', Genre: 'Crime', Plot: 'A heist.', BoxOffice: '$1',
+    Ratings: [{ Source: 'Rotten Tomatoes', Value: '84%' }],
+  };
+  const details = {
+    found: true, cert: 'R', imdb: '8.3', rt: '84%', metacritic: '76', awards: '15 wins', director: 'Michael Mann',
+    actors: 'Al Pacino', runtime: '170 min', genre: 'Crime', plot: 'A heist.',
+  };
+
+  it('returns and stores the other scores and details', async () => {
+    const f = omdb(full);
+    expect(await (await call(env, 't=heat&type=movie&y=1995')).json()).toEqual(details);
+    expect(await (await call(env, 't=heat&type=movie&y=1995')).json()).toEqual(details);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  const insertOld = () => env.RATINGS.prepare("INSERT INTO ratings (type, year, title, release_year, found, imdb, cert, fetched_at) VALUES ('movie', '1995', 'heat', 1995, 1, '8.3', 'R', ?)").bind(Date.now()).run();
+
+  it('asks again for a title stored without the details', async () => {
+    await insertOld();
+    omdb(full);
+    expect(await (await call(env, 't=heat&type=movie&y=1995')).json()).toEqual(details);
+  });
+
+  it('serves what is stored when OMDb cannot answer', async () => {
+    await insertOld();
+    omdb({ Response: 'False', Error: 'Request limit reached!' });
+    expect(await (await call(env, 't=heat&type=movie&y=1995')).json()).toEqual({ found: true, cert: 'R', imdb: '8.3' });
+  });
+
   it('rejects bad requests without calling OMDb', async () => {
     const f = omdb({});
     for (const q of ['type=movie', 't=heat&type=game', 't=heat&type=movie&y=abc', `t=${'a'.repeat(151)}&type=movie`]) {

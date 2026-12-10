@@ -2,7 +2,7 @@
 // normally through our Cloudflare function (cloudflare/functions/api/rating.js), which holds the key and
 // shares stored answers between users; or straight from OMDb when the user has added their own key.
 // Answers are also kept in this browser so each title is asked for as rarely as possible.
-import { load, save, idbGet, idbSet } from './api.js';
+import { load, save, remove, idbGet, idbSet } from './api.js';
 import { normTitle } from './tmdb.js';
 import { yearOf } from './filters.js';
 
@@ -15,8 +15,18 @@ const keepFor = (year) => {
   if (age <= 0) return 15 * DAY;
   return age === 1 ? 30 * DAY : 180 * DAY;
 };
-const CACHE_MAX = 3000; // titles; each takes about 100 bytes
-const CACHE_KEY = 'iptv.omdbcache';
+const CACHE_MAX = 500; // titles; each takes up to about 1 KB
+const CACHE_KEY = 'iptv.omdbcache2'; // 2: answers now include the details
+const EXTRAS = ['rt', 'metacritic', 'awards', 'director', 'actors', 'runtime', 'genre', 'plot'];
+// the same fields, read from OMDb's own answer (used with the user's key)
+const extras = (j) => {
+  const all = {
+    rt: j.Ratings?.find((r) => r.Source === 'Rotten Tomatoes')?.Value,
+    metacritic: j.Metascore, awards: j.Awards, director: j.Director, actors: j.Actors,
+    runtime: j.Runtime, genre: j.Genre, plot: j.Plot,
+  };
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => v && v !== 'N/A'));
+};
 // OMDb's ways of saying there is no usable certificate
 const NO_CERT = new Set(['N/A', 'NOT RATED', 'UNRATED', 'APPROVED', 'PASSED']);
 
@@ -68,7 +78,7 @@ export async function loadRatings() {
   } catch { /* the saved list, if any, is still shown */ } finally { busy(-1); }
 }
 
-// → { cert, imdb } (either may be null), or null when there is no match or the request fails. Never throws.
+// → { cert, imdb, ...EXTRAS } (cert and imdb may be null, the rest are left out when unknown), or null when there is no match or the request fails. Never throws.
 export async function omdbLookup(type, name, year) {
   const key = getOmdbKey();
   const shared = sharedUrl();
@@ -85,9 +95,10 @@ export async function omdbLookup(type, name, year) {
     const j = await r.json();
     let d = null;
     if (!key) {
-      if (j.found) d = { cert: j.cert, imdb: j.imdb };
+      if (j.found) d = { cert: j.cert, imdb: j.imdb, ...Object.fromEntries(EXTRAS.filter((k) => j[k]).map((k) => [k, j[k]])) };
     } else if (j.Response === 'True') {
       d = {
+        ...extras(j),
         cert: j.Rated && !NO_CERT.has(j.Rated.toUpperCase()) ? j.Rated : null,
         imdb: j.imdbRating && j.imdbRating !== 'N/A' ? j.imdbRating : null,
       };
@@ -95,6 +106,7 @@ export async function omdbLookup(type, name, year) {
     const keys = Object.keys(cache);
     if (keys.length >= CACHE_MAX) delete cache[keys[0]];
     cache[cacheId] = { t: Date.now(), d };
+    remove('iptv.omdbcache'); // the earlier, ratings-only cache
     save(CACHE_KEY, cache);
     if (d) addKnown({ [ratingId(params.type, params.t, params.y)]: d });
     return d;
