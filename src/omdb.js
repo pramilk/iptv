@@ -2,7 +2,7 @@
 // normally through our Cloudflare function (cloudflare/functions/api/rating.js), which holds the key and
 // shares stored answers between users; or straight from OMDb when the user has added their own key.
 // Answers are also kept in this browser so each title is asked for as rarely as possible.
-import { load, save } from './api.js';
+import { load, save, idbGet, idbSet } from './api.js';
 import { normTitle } from './tmdb.js';
 import { yearOf } from './filters.js';
 
@@ -41,7 +41,9 @@ const ratingId = (type, title, year) => `${type}/${year || '-'}/${encodeURICompo
 const addKnown = (more) => { known = { ...known, ...more }; listeners.forEach((f) => f()); };
 export const posterRating = (all, x) => all[ratingId(x.series_id != null ? 'series' : 'movie', normTitle(x.name) || x.name || '', yearOf(x))];
 
-// called when the app opens: what this browser has looked up, plus everything stored by the shared service
+// called when the app opens: what this browser has looked up, plus everything stored by the shared service.
+// The shared list is saved on this computer and downloaded at most once a day (UTC, when the service rebuilds it).
+const LIST_KEY = 'ratings-list';
 export async function loadRatings() {
   const mine = {};
   for (const [id, { d }] of Object.entries(load(CACHE_KEY, {}))) {
@@ -51,11 +53,19 @@ export async function loadRatings() {
   addKnown(mine);
   const shared = sharedUrl();
   if (!shared) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const saved = await idbGet(LIST_KEY);
+  if (saved?.list) addKnown(saved.list);
+  if (saved?.day === today) return;
   busy(1);
   try {
     const r = await fetch(`${shared}s`); // /api/rating → /api/ratings
-    if (r.ok) addKnown(await r.json());
-  } catch { /* posters just show without them */ } finally { busy(-1); }
+    if (r.ok) {
+      const list = await r.json();
+      addKnown(list);
+      await idbSet(LIST_KEY, { day: today, list });
+    }
+  } catch { /* the saved list, if any, is still shown */ } finally { busy(-1); }
 }
 
 // → { cert, imdb } (either may be null), or null when there is no match or the request fails. Never throws.
