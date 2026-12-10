@@ -37,10 +37,11 @@
     <ul>
       <li>Your saved login and the playlist addresses you have used, stored encrypted. Untick "Remember me" if you do not want it saved (the last server address is still remembered).</li>
       <li>Favourites, watch history, resume positions, whether titles played, profiles and settings. These are not encrypted. A parental PIN is stored only in scrambled (hashed) form.</li>
-      <li>Your TMDB key, if you add one.</li>
+      <li>Your TMDB and OMDb keys, if you add them.</li>
+      <li>Ratings already looked up, so they are not asked for again.</li>
       <li>A cached copy of your catalogue and of poster images, so the program starts quickly.</li>
     </ul>
-    <p>None of this is sent to the developer.</p>
+    <p>None of this is sent to the developer. The only thing about your viewing that reaches this website is the title looked up for a rating, described below.</p>
 
     <h2>What the program connects to</h2>
     <ul>
@@ -49,6 +50,7 @@
       <li><strong>Your IPTV provider</strong>, with your username and password. If the server address begins with <code>http://</code> rather than <code>https://</code>, they travel unencrypted.</li>
       <li><strong>Playlist and channel servers.</strong> A playlist is downloaded from wherever it is hosted. Each channel you play, and each logo or poster shown, is fetched from the server that holds it, which sees your IP address.</li>
       <li><strong>TMDB</strong>, only if you add your own key: it receives titles you open or watch and names you search for.</li>
+      <li><strong>This website, for ratings:</strong> titles you open are sent to it to show their IMDb score and age rating. It asks OMDb, and stores each title with its rating, with nothing about who asked. If you add your own OMDb key, titles go straight to OMDb instead.</li>
       <li><strong>YouTube</strong>, only when you choose to watch a trailer.</li>
     </ul>
     <p>Those services are run by others and follow their own privacy policies.</p>

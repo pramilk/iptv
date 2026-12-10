@@ -2,12 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { api, PI, vodUrl, epUrl, itemImg, load, trailerId, itemId } from '../api.js';
 import { yearOf } from '../filters.js';
 import { kindOf, searchId, certification, isBlocked, tmdbIds, rememberTmdbId } from '../tmdb.js';
+import { ratingsEnabled, omdbLookup } from '../omdb.js';
 
 export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdbKey = '' }) {
   const [info, setInfo] = useState(null);
   const [season, setSeason] = useState(null);
   const [trailer, setTrailer] = useState(false);
-  const [cert, setCert] = useState(null);
+  const [tmdbCert, setCert] = useState(null);
+  const [omdb, setOmdb] = useState(null);
+  const ratingsOn = ratingsEnabled();
 
   useEffect(() => {
     let dead = false;
@@ -37,7 +40,16 @@ export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdb
     })();
     return () => { dead = true; };
   }, [info, tmdbKey, type, x]);
-  const blocked = !!tmdbKey && isBlocked(content, cert);
+
+  // IMDb score, and a fallback age certificate (from OMDb)
+  useEffect(() => {
+    if (!ratingsOn) return undefined;
+    let dead = false;
+    omdbLookup(type, x.name, yearOf(x)).then((r) => !dead && setOmdb(r));
+    return () => { dead = true; };
+  }, [ratingsOn, type, x]);
+  const cert = tmdbCert || omdb?.cert || null;
+  const blocked = isBlocked(content, cert);
 
   const i = info?.info || {};
   const img = i.movie_image || i.cover || itemImg(x);
@@ -51,7 +63,7 @@ export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdb
   queue.forEach((p, i) => { p.next = queue[i + 1] || null; });
   const saved = load('iptv.pos', {});
   const tid = trailerId(i.youtube_trailer || x.youtube_trailer);
-  const meta = [i.releasedate || i.releaseDate, i.genre, i.duration, i.rating && `★ ${i.rating}`].filter(Boolean).join(' · ');
+  const meta = [i.releasedate || i.releaseDate, i.genre, i.duration, i.rating && `★ ${i.rating}`, omdb?.imdb && `IMDb ${omdb.imdb}`].filter(Boolean).join(' · ');
 
   return (
     <div className="modal" onClick={onClose}>

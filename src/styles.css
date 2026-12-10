@@ -53,6 +53,10 @@ main{flex:1;min-height:0;display:flex}
 .star{position:absolute;top:6px;right:6px;padding:2px 8px;background:#000a;border:none;font-size:16px;color:#fff;opacity:0}
 .card:hover .star,.star.on{opacity:1}.star.on{color:#ffc83d}
 .badge{position:absolute;left:6px;bottom:6px;background:#000b;padding:1px 6px;border-radius:6px;font-size:11px;color:#ffc83d}
+.badge.imdb{left:auto;right:6px;color:#fff}
+.ratings-busy{position:fixed;right:16px;bottom:16px;z-index:1000;display:flex;align-items:center;gap:8px;background:#000d;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;pointer-events:none}
+.ratings-busy i{width:12px;height:12px;border:2px solid #fff4;border-top-color:#fff;border-radius:50%;animation:ratings-spin .8s linear infinite}
+@keyframes ratings-spin{to{transform:rotate(360deg)}}
 .card.live{display:flex;align-items:center;border-radius:8px}
 .card.live .thumb{width:54px;height:40px;aspect-ratio:auto;flex:none;background:transparent}
 .card.live .thumb img{object-fit:contain;padding:4px}

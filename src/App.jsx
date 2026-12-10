@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useSyncExternalStore } from 'react';
 import { api, setCfg, loadSection, clearMem, clearCatalogue, itemId, load, save, remove, getProfile, setProfile } from './api.js';
 import { DEFAULT_FILTERS, sha } from './filters.js';
 import Login from './components/Login.jsx';
@@ -9,6 +9,7 @@ import PinDialog from './components/PinDialog.jsx';
 import AskDialog from './components/AskDialog.jsx';
 import { saveCfg, loadCfg, loadSources, clearCfg, saveHost, loadHost, forgetLogin, signedOut, loadPlaylists, forgetPlaylist } from './secure.js';
 import { getKey } from './tmdb.js';
+import { loadRatings, subscribeRatings, ratingsBusy } from './omdb.js';
 
 const TABS = [['home', 'Home'], ['vod', 'Movies'], ['series', 'Series'], ['live', 'Live TV'], ['fav', 'My List']];
 const PLAYLIST_TABS = TABS.filter(([k]) => k === 'live' || k === 'fav'); // a playlist is all channels
@@ -170,6 +171,9 @@ export default function App() {
     })().finally(() => setReady(true));
   }, [connect]);
 
+  useEffect(() => { loadRatings(); }, []); // for the posters
+  const gettingRatings = useSyncExternalStore(subscribeRatings, ratingsBusy);
+
   // preload every section so tab switching and Favorites are instant
   useEffect(() => {
     if (!session) return undefined;
@@ -226,6 +230,7 @@ export default function App() {
       </header>
       {err && <div className="banner">{err}</div>}
       <Browser key={`${tab}:${profile}`} tab={tab} data={data} favs={favs} toggleFav={toggleFav} flt={flt} setFlt={setFlt} onContent={onContent} onPin={onPin} locked={!!pin} tmdbKey={tmdbKey} />
+      {gettingRatings && <div className="ratings-busy" role="status"><i />Getting ratings…</div>}
       {question && <AskDialog {...question} />}
       {pinAsk && <PinDialog {...pinAsk} />}
       {showSettings && <Settings onClose={() => setShowSettings(false)} onChange={setTmdbKey} onRefresh={refreshCatalogue} />}

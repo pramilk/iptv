@@ -49,7 +49,7 @@ const ALLOWED_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', ...(process.
 
 const CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
-  "media-src 'self' blob:", "connect-src 'self' https://api.themoviedb.org", 'frame-src https://www.youtube-nocookie.com',
+  "media-src 'self' blob:", "connect-src 'self' https://api.themoviedb.org https://www.omdbapi.com https://iptv-player-4do.pages.dev", 'frame-src https://www.youtube-nocookie.com',
   "worker-src 'self' blob:", "manifest-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 const BASE_HEADERS = {

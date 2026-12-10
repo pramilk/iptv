@@ -13,6 +13,7 @@ import SearchBox from './SearchBox.jsx';
 import { TOPICS, LIVE_LANGS, topicOf, liveLangOf } from '../liveGroups.js';
 import { rankMatches } from '../search.js';
 import { searchPeople, personCredits, buildIndex, matchTitle, kindOf } from '../tmdb.js';
+import { ratingsEnabled } from '../omdb.js';
 
 const PAGE = 60;
 
@@ -291,7 +292,7 @@ export default function Browser({ tab, data: rawData, favs, toggleFav, flt = DEF
   const playNext = () => playing?.next && startPlay(playing.next, playing.rec);
   // hero "Play": movies start immediately, series open their episode list
   // (with age ratings on and a restriction active, go through the detail page so the rating can be checked first)
-  const quickPlay = (type, x) => (type === 'vod' && !(tmdbKey && content !== 'all')
+  const quickPlay = (type, x) => (type === 'vod' && !((tmdbKey || ratingsEnabled()) && content !== 'all')
     ? startPlay({ url: vodUrl(x), title: x.name, key: 'vod:' + x.stream_id }, { type, x })
     : setDetail({ type, x }));
 

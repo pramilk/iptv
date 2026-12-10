@@ -6,3 +6,9 @@ pages_build_output_dir = "public"
 [[r2_buckets]]
 binding = "DOWNLOADS"
 bucket_name = "iptv-player-downloads"
+
+# ratings shown in the player (see schema.sql)
+[[d1_databases]]
+binding = "RATINGS"
+database_name = "iptv-ratings"
+database_id = "7375d884-37ec-4f73-9c14-c93b7c364f2e"

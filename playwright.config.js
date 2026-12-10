@@ -13,6 +13,6 @@ module.exports = defineConfig({
   use: { baseURL: `http://127.0.0.1:${APP_PORT}`, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: [
     { command: 'node e2e/mock-provider.js', url: `http://127.0.0.1:${MOCK_PORT}/player_api.php`, env: { MOCK_PORT: String(MOCK_PORT) }, reuseExistingServer: false },
-    { command: 'npx vite build && node server.js', url: `http://127.0.0.1:${APP_PORT}/`, env: { PORT: String(APP_PORT) }, timeout: 120000, reuseExistingServer: false },
+    { command: 'npx vite build && node server.js', url: `http://127.0.0.1:${APP_PORT}/`, env: { PORT: String(APP_PORT), VITE_RATINGS_URL: '' }, timeout: 120000, reuseExistingServer: false },
   ],
 });
