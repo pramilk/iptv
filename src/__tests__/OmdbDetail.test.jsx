@@ -30,7 +30,7 @@ describe('Detail with only an OMDb key', () => {
     fetch.mockImplementation(async (url) => ({
       ok: true,
       json: async () => (String(url).includes('omdbapi')
-        ? { Response: 'True', Rated: 'R', Director: 'Michael Mann', Actors: 'Al Pacino', Awards: '15 wins', Plot: 'From OMDb', Metascore: '76', Ratings: [{ Source: 'Rotten Tomatoes', Value: '84%' }] }
+        ? { Response: 'True', Rated: 'R', Director: 'Michael Mann', Actors: 'Al Pacino', Awards: '15 wins', imdbID: 'tt0113277', Plot: 'From OMDb', Metascore: '76', Ratings: [{ Source: 'Rotten Tomatoes', Value: '84%' }] }
         : { info: { cast: 'Provider cast' } }),
     }));
     view('all');
@@ -38,7 +38,7 @@ describe('Detail with only an OMDb key', () => {
     expect(screen.getByText('Director: Michael Mann')).toBeInTheDocument();
     expect(await screen.findByText('Cast: Provider cast')).toBeInTheDocument();
     expect(screen.getByText(/Rotten Tomatoes 84% · Metacritic 76/)).toBeInTheDocument();
-    expect(screen.getByText(/15 wins/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /15 wins/ })).toHaveAttribute('href', 'https://www.imdb.com/title/tt0113277/awards/');
   });
 
   it('blocks a mature title under parental controls', async () => {

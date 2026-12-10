@@ -56,6 +56,10 @@ export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdb
   const plot = i.plot || i.description || omdb?.plot || '';
   const cast = i.cast || omdb?.actors;
   const director = i.director || omdb?.director;
+  // OMDb only summarises awards; IMDb lists them. Answers saved without the id go to IMDb's search instead.
+  const awardsUrl = /^tt\d+$/.test(omdb?.imdbId || '')
+    ? `https://www.imdb.com/title/${omdb.imdbId}/awards/`
+    : `https://www.imdb.com/find/?q=${encodeURIComponent(x.name)}`;
   const seasons = Object.keys(info?.episodes || {});
   const eps = (info?.episodes || {})[season] || [];
   // every episode in order, each linked to the one after it (used for "play next")
@@ -80,7 +84,7 @@ export default function Detail({ type, x, onClose, onPlay, content = 'all', tmdb
             <p>{info ? plot || 'No description available.' : 'Loading…'}</p>
             {director && <p className="muted small">Director: {director}</p>}
             {cast && <p className="muted small">Cast: {cast}</p>}
-            {omdb?.awards && <p className="muted small">🏆 {omdb.awards}</p>}
+            {omdb?.awards && <p className="muted small">🏆 <a className="muted" href={awardsUrl} target="_blank" rel="noreferrer">{omdb.awards} ↗</a></p>}
             {tid && <button className="trailer" onClick={() => setTrailer((t) => !t)}>{trailer ? '✕ Hide trailer' : '🎬 Trailer'}</button>}
             {blocked && <p className="blocked">🔒 Blocked by parental controls ({cert})</p>}
             {type === 'vod' && !blocked && (

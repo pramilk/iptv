@@ -1,7 +1,7 @@
 {
   "name": "iptv-player",
   "private": true,
-  "version": "1.2.2",
+  "version": "1.2.3",
   "type": "commonjs",
   "scripts": {
     "dev": "concurrently -k \"node server.js\" \"vite\"",
@@ -19,7 +19,8 @@
     "test:launcher": "node --test launcher/test/launcher.test.js",
     "deploy": "node scripts/deploy.js",
     "deploy:page": "vitest run test/page.test.js && cd cloudflare && npx wrangler pages deploy public --project-name iptv-player --branch main --commit-dirty=true",
-    "deploy:dry": "node scripts/deploy.js --dry-run"
+    "deploy:dry": "node scripts/deploy.js --dry-run",
+    "seed:ratings": "node scripts/seed-ratings.js"
   },
   "dependencies": {
     "hls.js": "^1.7.4",

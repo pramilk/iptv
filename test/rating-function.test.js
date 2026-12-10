@@ -49,12 +49,12 @@ describe('/api/rating', () => {
 
   const full = {
     Response: 'True', Rated: 'R', imdbRating: '8.3', Metascore: '76', Awards: '15 wins', Director: 'Michael Mann',
-    Actors: 'Al Pacino', Runtime: '170 min', Genre: 'Crime', Plot: 'A heist.', BoxOffice: '$1',
+    Actors: 'Al Pacino', Runtime: '170 min', Genre: 'Crime', Plot: 'A heist.', imdbID: 'tt0113277', BoxOffice: '$1',
     Ratings: [{ Source: 'Rotten Tomatoes', Value: '84%' }],
   };
   const details = {
     found: true, cert: 'R', imdb: '8.3', rt: '84%', metacritic: '76', awards: '15 wins', director: 'Michael Mann',
-    actors: 'Al Pacino', runtime: '170 min', genre: 'Crime', plot: 'A heist.',
+    actors: 'Al Pacino', runtime: '170 min', genre: 'Crime', plot: 'A heist.', imdbId: 'tt0113277',
   };
 
   it('returns and stores the other scores and details', async () => {

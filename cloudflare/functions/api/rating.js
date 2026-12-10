@@ -1,4 +1,4 @@
-// GET /api/rating?t=<title>&type=movie|series&y=<year>  →  { found, cert, imdb, rt?, metacritic?, awards?, director?, actors?, runtime?, genre?, plot? }
+// GET /api/rating?t=<title>&type=movie|series&y=<year>  →  { found, cert, imdb, rt?, metacritic?, awards?, director?, actors?, runtime?, genre?, plot?, imdbId? }
 // Asks OMDb once per title and keeps the answer in the D1 database (schema.sql), so every user shares it.
 // The OMDb key is the secret OMDB_KEY and never leaves Cloudflare.
 const DAY = 24 * 3600 * 1000;
@@ -17,7 +17,7 @@ const extras = (j) => {
   const all = {
     rt: j.Ratings?.find((r) => r.Source === 'Rotten Tomatoes')?.Value,
     metacritic: j.Metascore, awards: j.Awards, director: j.Director, actors: j.Actors,
-    runtime: j.Runtime, genre: j.Genre, plot: j.Plot,
+    runtime: j.Runtime, genre: j.Genre, plot: j.Plot, imdbId: j.imdbID,
   };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v && v !== 'N/A'));
 };
@@ -42,7 +42,8 @@ export async function onRequestGet({ request, env }) {
   const id = [type, y || '-', t];
   const saved = await env.RATINGS.prepare('SELECT release_year, found, imdb, cert, fetched_at, extra FROM ratings WHERE type = ? AND year = ? AND title = ?').bind(...id).first();
   const old = saved && { found: !!saved.found, cert: saved.cert, imdb: saved.imdb, ...JSON.parse(saved.extra || '{}') };
-  const complete = saved && (!saved.found || saved.extra !== null); // rows saved before the details were kept are asked for again
+  // rows saved before the details were kept, or with awards but no IMDb id to link them to, are asked for again
+  const complete = saved && (!saved.found || (saved.extra !== null && (!old.awards || !!old.imdbId)));
   if (complete && Date.now() - saved.fetched_at < keepFor(saved.release_year)) return reply(old);
   // if OMDb cannot answer now, what is already stored is better than nothing
   const unavailable = () => (old ? reply(old) : reply({ error: 'unavailable' }, 503));

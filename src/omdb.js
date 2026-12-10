@@ -17,13 +17,13 @@ const keepFor = (year) => {
 };
 const CACHE_MAX = 500; // titles; each takes up to about 1 KB
 const CACHE_KEY = 'iptv.omdbcache2'; // 2: answers now include the details
-const EXTRAS = ['rt', 'metacritic', 'awards', 'director', 'actors', 'runtime', 'genre', 'plot'];
+const EXTRAS = ['rt', 'metacritic', 'awards', 'director', 'actors', 'runtime', 'genre', 'plot', 'imdbId'];
 // the same fields, read from OMDb's own answer (used with the user's key)
 const extras = (j) => {
   const all = {
     rt: j.Ratings?.find((r) => r.Source === 'Rotten Tomatoes')?.Value,
     metacritic: j.Metascore, awards: j.Awards, director: j.Director, actors: j.Actors,
-    runtime: j.Runtime, genre: j.Genre, plot: j.Plot,
+    runtime: j.Runtime, genre: j.Genre, plot: j.Plot, imdbId: j.imdbID,
   };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v && v !== 'N/A'));
 };

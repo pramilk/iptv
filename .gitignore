@@ -14,3 +14,4 @@ cloudflare/public/version.json
 cloudflare/.wrangler/
 .wrangler/
 .wix/
+.seed-ratings.done.json
